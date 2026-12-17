@@ -1,5 +1,5 @@
 /* Keep VERSION synchronized with version.json and app.js. */
-const VERSION='1.0.1';
+const VERSION='1.1.0';
 const PREFIX='my-life-'+self.registration.scope+'-';
 const CACHE=PREFIX+VERSION;
 const ASSETS=['./','./index.html','./style.css','./app.js','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png'];
