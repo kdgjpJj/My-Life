@@ -1,5 +1,6 @@
+(()=>{
 'use strict';
-const VERSION='1.0.0', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.0.1', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -147,3 +148,5 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyThem
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!modal.open)render();checkUpdate();}});
 window.addEventListener('online',()=>checkUpdate());
 render();initSW();
+
+})();
