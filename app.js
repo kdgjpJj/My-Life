@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.1.1', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.2.0', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -46,7 +46,7 @@ function validData(raw){
 }
 let data,loadError='';try{const s=localStorage.getItem(KEY);data=s?validData(JSON.parse(s)):defaults();}catch(err){data=defaults();loadError='保存データを読み込めませんでした。上書きを防ぐため編集を停止しています。設定からバックアップを復元してください。';}
 let toastTimer;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
-function commit(fn,success='保存しました'){if(loadError){toast(loadError);return false;}const old=data;try{data=JSON.parse(JSON.stringify(data));fn(data);localStorage.setItem(KEY,JSON.stringify(data));}catch(err){data=old;toast('保存できませんでした。空き容量やブラウザの設定をご確認ください。');return false;}render();if(success)toast(success);return true;}
+function commit(fn,success='保存しました'){if(loadError){toast(loadError);return false;}const old=data;try{data=JSON.parse(JSON.stringify(data));fn(data);localStorage.setItem(KEY,JSON.stringify(data));}catch(err){data=old;toast('保存できませんでした。空き容量やブラウザの設定をご確認ください。');return false;}render();if(success)toast(success);if(!syncBusy)syncQueue();return true;}
 const UI={page:'home',cal:{},taskFilter:'open',search:'',noteSearch:'',update:null,updateText:'',reg:null,applying:false};
 const getCal=k=>UI.cal[k]||(UI.cal[k]={month:month(today()),selected:today()});
 function go(page){if(!['home','settings','search',...featureKeys].includes(page))page='home';if(UI.page!==page){UI.page=page;window.scrollTo(0,0);}render();}
@@ -65,10 +65,11 @@ function allEvents(date,filters=Object.keys(eventTypes)){
  if(filters.includes('shift'))for(const r of data.shifts){const o=occurrence(r,date);if(o)a.push({...o,kind:'shift',date});}
  if(filters.includes('class'))for(const c of classesOn(date))a.push({...c,kind:'class',date});
  if(filters.includes('task'))for(const t of data.tasks.filter(t=>t.due===date&&t.status!=='done'))a.push({...t,kind:'task',start:t.time,date,title:t.title});
+ if(filters.includes('event'))a.push(...syncExternal(date));
  return a.sort((a,b)=>(a.allDay?'':a.start||'').localeCompare(b.allDay?'':b.start||'')||a.title.localeCompare(b.title,'ja'));
 }
 function nextEvent(k){const now=new Date(),hm=`${pad(now.getHours())}:${pad(now.getMinutes())}`,d=dt(today());for(let i=0;i<366;i++){const s=ds(d);const match=allEvents(s,[k]).find(x=>i>0||!x.start||(x.end||x.start)>=hm||x.end&&x.end<x.start);if(match)return match;d.setDate(d.getDate()+1);}return null;}
-function eventLine(a){const type=eventTypes[a.kind];return `<button type="button" class="event-line" style="width:100%;text-align:left" data-act="open-event" data-kind="${a.kind}" data-id="${e(a.id)}" data-date="${e(a.date)}"><span class="bar" ${accent(type.color)}></span><span class="event-time">${e(a.allDay?'終日':a.start||'時刻なし')}${a.end?`<br>${e(a.end)}`:''}</span><span class="grow"><span class="event-name">${e(a.title)}</span><br><span class="event-kind">${type.name}${a.room?' ・ '+e(a.room):''}${a.repeat==='weekly'?' ・ 毎週':''}</span></span>${icon('right')}</button>`;}
+function eventLine(a){const type=eventTypes[a.kind];return `<button type="button" class="event-line" style="width:100%;text-align:left" data-act="open-event" data-kind="${a.kind}" data-id="${e(a.id)}" data-date="${e(a.date)}"><span class="bar" ${accent(type.color)}></span><span class="event-time">${e(a.allDay?'終日':a.start||'時刻なし')}${a.end?`<br>${e(a.end)}`:''}</span><span class="grow"><span class="event-name">${e(a.title)}</span><br><span class="event-kind">${type.name}${a.google?' ・ Google':''}${a.room?' ・ '+e(a.room):''}${a.repeat==='weekly'?' ・ 毎週':''}</span></span>${icon('right')}</button>`;}
 function calendar(k){const c=getCal(k),[y,m]=c.month.split('-').map(Number),first=new Date(y,m-1,1,12),offset=first.getDay(),last=new Date(y,m,0,12).getDate(),total=Math.ceil((last+offset)/7)*7;let html=days.map(d=>`<span class="weekday">${d}</span>`).join('');for(let n=0;n<total;n++){const day=n-offset+1;if(day<1||day>last){html+='<span class="day blank"></span>';continue;}const s=`${y}-${pad(m)}-${pad(day)}`,sel=c.selected===s,now=s===today();let marker='',hit=false;
  if(k==='tasks'){const found=data.tasks.filter(t=>t.due===s&&t.status!=='done');marker=found.slice(0,3).map(t=>`<i class="dot" ${accent(color(t.color))}></i>`).join('')+(found.length>3?'<span class="day-overflow">+</span>':'');}
  if(k==='schedule'){const found=allEvents(s,data.settings.filters);marker=[...new Set(found.map(a=>a.kind))].map(t=>`<i class="dot" ${accent(eventTypes[t].color)}></i>`).join('');}
@@ -90,7 +91,7 @@ function notes(){let q=UI.noteSearch.trim().toLowerCase(),a=data.notes.filter(n=
 function searchPage(){let q=UI.search.trim().toLowerCase();const groups=[['tasks',data.tasks,'edit-task'],['timetable',data.classes,'edit-class'],['schedule',data.events,'edit-series'],['shifts',data.shifts,'edit-series'],['shopping',data.shopping,'edit-list'],['wishes',data.wishes,'edit-list'],['notes',data.notes,'edit-note']];let results='';if(q)for(const [k,items,act] of groups){const found=items.filter(x=>[x.title,x.subject,x.memo,x.body,x.room,x.teacher,x.start,x.end,x.date,x.due].filter(Boolean).join(' ').toLowerCase().includes(q));if(found.length)results+=section(features[k].name)+card(found.map(x=>`<button class="press-row" data-act="${act}" data-id="${e(x.id)}" data-list="${k}" data-kind="${k==='shifts'?'shift':'event'}">${icon(features[k].icon)}<span class="grow wrap">${e(x.title||'無題')}</span>${icon('right')}</button>`).join(''));}return top('検索')+`<input class="entry" style="background:var(--surface)" id="global-search" type="search" aria-label="全体を検索" placeholder="課題・予定・メモなどを検索" value="${e(UI.search)}"><div id="search-results">${results||card(empty(q?'一致する項目はありません':'キーワードを入力してください','search'))}</div>`;}
 function settingRow(ic,label,act,val=''){return `<button class="press-row" data-act="${act}">${icon(ic)}<span class="grow">${e(label)}</span>${val?`<span class="settings-value">${e(val)}</span>`:''}${icon('right')}</button>`;}
 function updateBanner(){return UI.update?`<div class="banner"><div class="row">${icon('download')}<div class="grow"><b>アップデートがあります</b><p class="muted">${e(VERSION)} → ${e(UI.update.version||'新バージョン')}</p></div>${btn('確認','show-update','secondary')}</div></div>`:'';}
-function settings(){return top('設定')+updateBanner()+section('外観')+card(settingRow('sun','テーマ','theme',({light:'ライト',dark:'ダーク',system:'端末に合わせる'})[data.settings.theme])+settingRow('grid','ホーム画面の編集','home-settings'))+section('天気予報')+card(settingRow('sun','ホーム画面の天気','weather-settings',data.settings.weather.enabled?'表示':'非表示')+settingRow('pin','表示する地域','weather-region',data.settings.weather.name))+section('データ管理')+card(settingRow('download','バックアップを保存','export')+settingRow('upload','バックアップから復元','import'))+`<p class="muted">データはこの端末内に保存されます。機種変更やサイトデータ削除の前にバックアップを保存してください。</p>`+section('アプリ情報')+card(settingRow('refresh','アップデートを確認','check-update',UI.updateText)+settingRow('info','アップデート履歴','history')+settingRow('home','iPhoneへの追加方法','install-help'))+`<div class="version"><b>My Life</b><p class="muted">Version ${VERSION}</p></div>`;}
+function settings(){return top('設定')+updateBanner()+section('外観')+card(settingRow('sun','テーマ','theme',({light:'ライト',dark:'ダーク',system:'端末に合わせる'})[data.settings.theme])+settingRow('grid','ホーム画面の編集','home-settings'))+section('天気予報')+card(settingRow('sun','ホーム画面の天気','weather-settings',data.settings.weather.enabled?'表示':'非表示')+settingRow('pin','表示する地域','weather-region',data.settings.weather.name))+section('カレンダー連携')+card(settingRow('calendar','Googleカレンダー連携','sync-open',syncMessage))+section('データ管理')+card(settingRow('download','バックアップを保存','export')+settingRow('upload','バックアップから復元','import'))+`<p class="muted">データはこの端末内に保存されます。機種変更やサイトデータ削除の前にバックアップを保存してください。</p>`+section('アプリ情報')+card(settingRow('refresh','アップデートを確認','check-update',UI.updateText)+settingRow('info','アップデート履歴','history')+settingRow('home','iPhoneへの追加方法','install-help'))+`<div class="version"><b>My Life</b><p class="muted">Version ${VERSION}</p></div>`;}
 function applyTheme(){const dark=data.settings.theme==='dark'||data.settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#15161a':'#f4f5f8';}
 function render(){applyTheme();const views={home,tasks,gym,timetable,schedule,shifts,shopping:()=>listPage('shopping'),wishes:()=>listPage('wishes'),notes,settings,search:searchPage};app.innerHTML=(loadError?`<div class="banner warning">${e(loadError)}</div>`:'')+(views[UI.page]||home)();nav.innerHTML=`<div class="nav-inner">${[['home','home','ホーム'],['schedule','calendar','予定'],['quick','plus','追加'],['search','search','検索'],['settings','settings','設定']].map(([p,ic,l])=>`<button class="nav-btn ${UI.page===p?'active':''}" data-act="${p==='quick'?'quick':'go-'+p}" ${UI.page===p?'aria-current="page"':''}>${p==='quick'?`<span class="nav-plus">${icon(ic)}</span>`:icon(ic)}<span>${l}</span></button>`).join('')}</div>`;}
 // All editors use the same native dialog; form data is escaped before display.
@@ -118,10 +119,10 @@ function editNote(id){const r=data.notes.find(n=>n.id===id),x=r||{title:'',body:
 function homeSettings(){openModal('ホーム画面の編集',`<p class="muted" style="margin-bottom:10px">上下のボタンで並び替え、チェックで表示を切り替えます。変更はその場で保存されます。</p>`+data.settings.order.map((k,i)=>`<div class="item-row"><input class="check" type="checkbox" data-change="home-visible" data-id="${k}" aria-label="${features[k].name}を表示" ${data.settings.hidden.includes(k)?'':'checked'}><span class="grow wrap">${features[k].name}</span>${btn(icon('up'),'home-move','icon-btn small',`data-id="${k}" data-dir="-1" aria-label="上へ" ${i===0?'disabled':''}`)}${btn(icon('down'),'home-move','icon-btn small',`data-id="${k}" data-dir="1" aria-label="下へ" ${i===featureKeys.length-1?'disabled':''}`)}</div>`).join(''));}
 function quick(){openModal('クイック追加',`<div class="stack">${[['課題','book','add-task'],['予定','calendar','add-event'],['シフト','work','add-shift'],['買い物','cart','quick-shopping'],['欲しいもの','heart','quick-wishes'],['メモ','note','add-note'],['ジムの利用記録','gym','quick-gym'],['時間割','school','go-timetable']].map(([l,ic,act])=>btn(icon(ic)+' '+l,act,'secondary wide')).join('')}</div>`);}
 function exportData(){try{const blob=new Blob([JSON.stringify({app:'My Life',version:VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`MyLife-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('バックアップを書き出しました。');}catch(err){toast('バックアップを書き出せませんでした。');}}
-$('#import-file').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;try{if(file.size>20*1024*1024)throw Error('バックアップファイルが大きすぎます。');const raw=JSON.parse(await file.text()),next=validData(raw.data||raw);if(!confirm('現在のデータをこのバックアップで置き換えますか？'))return;localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError='';render();refreshWeather();toast('バックアップを復元しました。');}catch(err){toast(err.message||'復元できませんでした。');}});
+$('#import-file').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;try{if(file.size>20*1024*1024)throw Error('バックアップファイルが大きすぎます。');const raw=JSON.parse(await file.text()),next=validData(raw.data||raw);if(!confirm('現在のデータをこのバックアップで置き換えますか？'))return;if(syncBusy){toast('同期中です。少し後に復元してください。');return;}syncDisconnectForRestore();localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError='';render();refreshWeather();toast('バックアップを復元しました。');}catch(err){toast(err.message||'復元できませんでした。');}});
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
-const changes=['ホーム画面に天気予報を追加','市区町村検索・現在地による地域設定','時間ごと・週間天気予報と前回情報の保存','既存の8機能・保存データを維持'];
-function history(){openModal('アップデート履歴',`<h3>Version ${VERSION}</h3><p class="muted" style="margin:5px 0 12px">天気予報アップデート</p>${changes.map(t=>`<p style="margin:8px 0">・${e(t)}</p>`).join('')}`);}
+const changes=['Googleカレンダー連携と自動同期','通常予定の双方向同期・課題、授業、バイトの書き出し','既存のホーム画面・天気予報・保存データを維持'];
+function history(){openModal('アップデート履歴',`<h3>Version ${VERSION}</h3><p class="muted" style="margin:5px 0 12px">カレンダー連携アップデート</p>${changes.map(t=>`<p style="margin:8px 0">・${e(t)}</p>`).join('')}`);}
 async function checkUpdate(manual=false){if(!navigator.serviceWorker||!UI.reg){if(manual)toast('公開URLからアプリを開いてください。');return;}try{const resp=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!resp.ok)throw Error('network');const v=await resp.json();if(typeof v.version==='string'&&v.version!==VERSION){UI.update={version:v.version,changes:Array.isArray(v.changes)?v.changes.filter(x=>typeof x==='string'):[]};UI.updateText='更新あり';}else if(!UI.reg.waiting){UI.update=null;UI.updateText='最新版';}await UI.reg.update();if(UI.reg.waiting&&!UI.update)UI.update={version:'新バージョン',changes:[]};if(!modal.open)render();if(manual)toast(UI.update?'アップデートがあります。':'最新版です。');}catch(err){if(manual)toast('更新を確認できません。通信状況をご確認ください。');}}
 function showUpdate(){if(!UI.update)return;openModal('アップデートがあります',`<p class="strong">${VERSION} → ${e(UI.update.version||'新バージョン')}</p><div class="divider"></div>${(UI.update.changes||[]).map(t=>`<p style="margin:8px 0">・${e(t)}</p>`).join('')}<p class="muted" style="margin:14px 0">登録済みのデータを保持したままアプリを更新します。大切なデータは事前にバックアップしてください。</p>${btn('今すぐアップデート','apply-update','primary wide')}`);}
 async function applyUpdate(){if(!UI.reg)return toast('更新できませんでした。');if(UI.applying)return;UI.applying=true;toast('アップデートを確認中…');try{await UI.reg.update();let worker=UI.reg.waiting;if(!worker&&UI.reg.installing){const installing=UI.reg.installing;await new Promise(resolve=>{const f=()=>{if(['installed','redundant','activated'].includes(installing.state))resolve();};installing.addEventListener('statechange',f);f();setTimeout(resolve,10000);});worker=UI.reg.waiting;}if(!worker){UI.applying=false;return toast('更新ファイルがまだ準備できていません。少し後に再確認してください。');}worker.postMessage({type:'SKIP_WAITING'});setTimeout(()=>{if(UI.applying){UI.applying=false;toast('更新が完了しませんでした。もう一度お試しください。');}},10000);}catch(err){UI.applying=false;toast('更新できませんでした。通信状況をご確認ください。');}}
@@ -129,8 +130,9 @@ function watchWorker(reg){const notify=()=>{if(reg.waiting&&navigator.serviceWor
 async function initSW(){if(!('serviceWorker'in navigator)||location.protocol==='file:')return;try{UI.reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});watchWorker(UI.reg);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(UI.applying){UI.applying=false;location.reload();}});await checkUpdate();}catch(err){console.warn('Service worker:',err);}}
 function changeMonth(k,delta){const c=getCal(k),[y,m]=c.month.split('-').map(Number),d=new Date(y,m-1+delta,1,12);c.month=month(ds(d));c.selected=ds(d);render();}
 function toggleGym(date){commit(d=>{d.gym=d.gym.includes(date)?d.gym.filter(s=>s!==date):[...d.gym,date];},data.gym.includes(date)?'記録を取り消しました':'利用日を記録しました');}
-function openEvent(kind,id,date){if(kind==='task')return editTask(id);if(kind==='class'){const r=data.classes.find(c=>c.id===id);if(!r)return;openModal(r.title,`<p>${e(shortDate(date))} ・ ${r.period+1}限</p><p class="muted">${e(data.periods[r.period].join('〜')+' '+r.room+' '+r.teacher)}</p>${r.memo?`<p class="preline" style="margin:12px 0">${e(r.memo)}</p>`:''}<div class="stack" style="margin-top:14px">${btn('この日を休講にする','skip-class','secondary wide',`data-id="${e(id)}" data-date="${date}"`)}${btn('時間割の授業を編集','edit-class','secondary wide',`data-id="${e(id)}"`)}</div>`);return;}editOccurrence(kind,id,date);}
+function openEvent(kind,id,date){if(kind==='event'&&id.startsWith('google:'))return syncEditExternal(id);if(kind==='task')return editTask(id);if(kind==='class'){const r=data.classes.find(c=>c.id===id);if(!r)return;openModal(r.title,`<p>${e(shortDate(date))} ・ ${r.period+1}限</p><p class="muted">${e(data.periods[r.period].join('〜')+' '+r.room+' '+r.teacher)}</p>${r.memo?`<p class="preline" style="margin:12px 0">${e(r.memo)}</p>`:''}<div class="stack" style="margin-top:14px">${btn('この日を休講にする','skip-class','secondary wide',`data-id="${e(id)}" data-date="${date}"`)}${btn('時間割の授業を編集','edit-class','secondary wide',`data-id="${e(id)}"`)}</div>`);return;}editOccurrence(kind,id,date);}
 function clickAction(b){const {act,id,date,cal,filter,list,kind,dir}=b.dataset;if(act.startsWith('go-')){closeModal();go(act.slice(3));return;}switch(act){
+ case 'sync-open':syncOpen();break;case 'sync-now':closeModal();syncQueue(0);break;case 'sync-disconnect':syncDisconnect();break;
  case 'quick':quick();break;case 'quick-shopping':addList('shopping');break;case 'quick-wishes':addList('wishes');break;case 'quick-gym':closeModal();getCal('gym').month=month(today());getCal('gym').selected=today();go('gym');toggleGym(today());break;
  case 'cal-prev':changeMonth(cal,-1);break;case 'cal-next':changeMonth(cal,1);break;case 'cal-today':getCal(cal).month=month(today());getCal(cal).selected=today();if(cal==='tasks')UI.taskFilter='day';render();break;case 'cal-day':getCal(cal).selected=date;if(cal==='gym')toggleGym(date);else{if(cal==='tasks')UI.taskFilter='day';render();}break;
  case 'task-filter':UI.taskFilter=filter;render();break;case 'add-task':editTask();break;case 'edit-task':editTask(id);break;case 'gym-today':getCal('gym').month=month(today());getCal('gym').selected=today();toggleGym(today());break;
@@ -215,7 +217,122 @@ async function searchWeatherCity(){const node=$('#weather-results'),input=$('#we
 function chooseWeatherCity(x){if(!x)return;const old=data.settings.weather;if(commit(d=>{d.settings.weather=normalizeWeather({enabled:old.enabled,name:x.name,lat:x.lat,lon:x.lon});},'天気予報の地域を変更しました')){closeModal();WX.error=false;refreshWeather(true);}}
 function weatherGPS(){if(!navigator.geolocation)return toast('この端末では現在地を取得できません。');if(!confirm('現在地を取得し、約1km単位に丸めた座標を天気サービス・地域判定サービス（国土地理院）に送信してもよいですか？'))return;const node=$('#weather-results');toast('現在地を確認中…');navigator.geolocation.getCurrentPosition(pos=>{if(!modal.open||$('#weather-results')!==node)return;chooseWeatherCity({name:'現在地',lat:Math.round(pos.coords.latitude*100)/100,lon:Math.round(pos.coords.longitude*100)/100});},()=>{if(modal.open&&$('#weather-results')===node)toast('現在地を取得できません。位置情報の許可を確認してください。');},{enableHighAccuracy:false,timeout:10000,maximumAge:300000});}
 
-render();initSW();refreshWeather();
+// Google Calendar sync. Credentials and sync metadata are deliberately excluded from backups.
+const SYNC_URL='https://my-life-sync.kaoru100m.workers.dev';
+const SYNC_TOKEN='my-life:calendar-device:v1', SYNC_META='my-life:calendar-meta:v1';
+const syncRead=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')||fallback;}catch{return fallback;}};
+const syncState=syncRead(SYNC_META,{links:{},remote:[],last:0});
+if(!syncState.links||typeof syncState.links!=='object')syncState.links={};
+if(!Array.isArray(syncState.remote))syncState.remote=[];
+let syncToken='';try{syncToken=localStorage.getItem(SYNC_TOKEN)||'';}catch{}
+let syncBusy=false,syncTimer=0,syncMessage=syncToken?'接続済み':'未接続',syncEpoch=0;
+const syncDay=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return ds(d);};
+const syncRange=()=>({from:syncDay(today(),-30),to:syncDay(today(),91)});
+const syncDateTime=(d,t)=>new Date(d+'T'+t+':00+09:00').toISOString();
+const syncJST=v=>new Date(Date.parse(v)+9*3600000).toISOString();
+const syncDayOf=v=>v?.date||(v?.dateTime&&Number.isFinite(Date.parse(v.dateTime))?syncJST(v.dateTime).slice(0,10):'');
+function syncStore(){localStorage.setItem(SYNC_META,JSON.stringify(syncState));}
+function syncRefreshUI(){if(!modal.open&&['settings','home','schedule'].includes(UI.page)&&document.activeElement?.tagName!=='INPUT')render();}
+function syncStatus(s){syncMessage=s;syncRefreshUI();}
+async function syncRequest(path,method='GET',body,etag,credential=syncToken){
+ if(!credential)throw Object.assign(new Error('未接続'),{status:401});
+ const headers={Authorization:'Bearer '+credential};if(body!==undefined)headers['Content-Type']='application/json';if(etag)headers['If-Match']=etag;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+ try{const res=await fetch(SYNC_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:ctrl.signal});
+ if(res.status===204)return null;const json=await res.json().catch(()=>({}));if(!res.ok)throw Object.assign(new Error(json.status||'通信エラー'),{status:res.status});return json;
+ }finally{clearTimeout(timer);}
+}
+const syncSafe=g=>g?.eventType==='default'&&g.organizer?.self===true&&!g.attendees?.length&&!g.recurringEventId&&!g.recurrence?.length&&typeof g.etag==='string';
+function syncCanonical(x){const date=v=>v?.date?['d',v.date]:v?.dateTime&&Number.isFinite(Date.parse(v.dateTime))?['t',new Date(v.dateTime).toISOString()]:null;return JSON.stringify([x.summary||'',x.description||'',x.location||'',date(x.start),date(x.end)]);}
+function syncBody(title,memo,location,date,start,end,allDay=false,minutes=60){
+ const body={summary:title,description:memo||'',location:location||''};
+ if(allDay||!start){body.start={date};body.end={date:syncDay(date,1)};}
+ else{body.start={dateTime:syncDateTime(date,start)};body.end={dateTime:end?syncDateTime(syncDay(date,end<start?1:0),end):new Date(Date.parse(body.start.dateTime)+minutes*60000).toISOString()};}
+ return body;
+}
+function syncDesired(){const {from,to}=syncRange(),m=new Map();const add=(source,r,date,body,once=false)=>{if(date>=from&&date<to){const key=JSON.stringify([source,r.id,once?'once':date]);m.set(key,{key,source,localId:r.id,date,body,once});}};
+ for(const r of data.events)if(r.repeat==='once')add('schedule',r,r.date,syncBody(r.title,r.memo,'',r.date,r.start,r.end,r.allDay),true);
+ for(const t of data.tasks)if(t.due&&t.status!=='done')add('assignment',t,t.due,syncBody('【課題】'+t.title,[t.subject,t.memo].filter(Boolean).join('\n'),'',t.due,t.time,'',false,15),true);
+ for(let s=from;s<to;s=syncDay(s,1)){
+  for(const r of data.events)if(r.repeat==='weekly'){const o=occurrence(r,s);if(o)add('schedule',r,s,syncBody(o.title,o.memo,'',s,o.start,o.end,o.allDay));}
+  for(const r of data.shifts){const o=occurrence(r,s);if(o)add('shift',r,s,syncBody('【バイト】'+o.title,o.memo,'',s,o.start,o.end));}
+  for(const c of classesOn(s))add('timetable',c,s,syncBody('【授業】'+c.title,[c.teacher,c.memo].filter(Boolean).join('\n'),c.room,s,c.start,c.end));
+ }
+ return m;
+}
+async function syncId(key){const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('MyLife-v1:'+key));return 'ml'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');}
+async function syncList(){const {from,to}=syncRange(),q=new URLSearchParams({timeMin:syncDateTime(from,'00:00'),timeMax:syncDateTime(to,'00:00')});const all=[];let page='';for(let i=0;i<20;i++){if(page)q.set('pageToken',page);const result=await syncRequest('/api/events?'+q);if(!Array.isArray(result.items))throw Error('予定取得失敗');all.push(...result.items.filter(x=>x.status!=='cancelled'));page=result.nextPageToken;if(!page)return all;}throw Error('予定数が多いため同期を停止');}
+function syncRemoteRecord(g,r){const start=g.start,end=g.end,date=syncDayOf(start);if(!dateOK(date)||!end||typeof g.summary!=='string'||!g.summary.trim()||g.summary.length>200||(g.description||'').length>20000||g.location)return null;
+ if(start.date){if(end.date!==syncDay(date,1))return null;return {...r,title:g.summary,memo:g.description||'',date,start:'',end:'',allDay:true,weekdays:[dt(date).getDay()]};}
+ if(!start.dateTime||!end.dateTime)return null;const a=syncJST(start.dateTime),b=syncJST(end.dateTime),st=a.slice(11,16),en=b.slice(11,16),ed=b.slice(0,10);if(a.slice(17,23)!=='00.000'||b.slice(17,23)!=='00.000'||st===en||ed!==syncDay(date,en<st?1:0))return null;
+ return {...r,title:g.summary,memo:g.description||'',date,start:st,end:en,allDay:false,weekdays:[dt(date).getDay()]};
+}
+function syncSourceMatches(g,want){const p=g.extendedProperties?.private;return p?.myLifeSource===want.source&&p?.myLifeLocalId===want.localId;}
+function syncSetLink(key,want,g){syncState.links[key]={id:g.id,source:want.source,localId:want.localId,date:want.date,once:want.once,local:syncCanonical(want.body),remote:syncCanonical(g),etag:g.etag};syncStore();}
+function syncStillSame(want){const now=syncDesired().get(want.key);return now&&syncCanonical(now.body)===syncCanonical(want.body);}
+async function syncGet(id){try{return await syncRequest('/api/events/'+encodeURIComponent(id));}catch(err){if(err.status===404||err.status===410)return null;throw err;}}
+function syncApplyLocal(want,g){if(!want.once||want.source!=='schedule'||!syncStillSame(want)||modal.open)return false;const r=data.events.find(x=>x.id===want.localId);const converted=g&&syncRemoteRecord(g,r);if(g&&!converted)return false;return commit(d=>{d.events=g?d.events.map(x=>x.id===r.id?converted:x):d.events.filter(x=>x.id!==r.id);},'');}
+function syncOwnDeleted(link,want){if(want)return false;const {from,to}=syncRange();if(link.date<from||link.date>=to)return false; // never remove out-of-window entries
+ if(link.source==='schedule'&&link.once&&data.events.some(r=>r.id===link.localId&&r.repeat==='once'))return false;
+ if(link.source==='assignment'&&data.tasks.some(t=>t.id===link.localId&&t.due&&(t.due<from||t.due>=to)))return false;
+ return true;
+}
+async function syncRun(){
+ if(!syncToken||syncBusy||loadError||document.visibilityState==='hidden'||navigator.onLine===false)return;
+ if(modal.open){syncQueue(3000);return;}
+ syncBusy=true;const epoch=syncEpoch;const assertLive=()=>{if(epoch!==syncEpoch||!syncToken||localStorage.getItem(SYNC_TOKEN)!==syncToken)throw Error('同期停止');const raw=localStorage.getItem(KEY);if(raw&&JSON.stringify(validData(JSON.parse(raw)))!==JSON.stringify(validData(data)))throw Error('別画面の更新を検知');};let writes=0,conflicts=0,pending=0;
+ syncStatus('同期中…');
+ try{
+  assertLive();const fresh=syncRead(SYNC_META,{links:{},remote:[],last:0});if(fresh.links&&Array.isArray(fresh.remote)){syncState.links=fresh.links;syncState.remote=fresh.remote;syncState.last=fresh.last;}const remote=await syncList();assertLive();const byId=new Map(remote.map(g=>[g.id,g]));const desired=syncDesired();const {from,to}=syncRange();
+  // Snapshot writes are persisted one by one. A stale or partially fetched list never triggers deletion.
+  for(const [key,want] of desired){assertLive();if(!syncStillSame(want)){pending++;continue;}let link=syncState.links[key];const tombstone=link?.tombstone?link:null;if(tombstone)link=null;const local=syncCanonical(want.body);const id=link?.id||await syncId(tombstone?key+":"+tombstone.id:key);let g=byId.get(id);
+   if(!g&&link&&link.missing&&local===link.local)continue;
+   if(!g&&link){if(link.date<from||link.date>=to){ // fetch exact ID if date moved outside the window
+      g=await syncGet(id);
+    }else g=await syncGet(id);assertLive();if(g)byId.set(id,g);}
+   if(!link){if(!g){if(writes>=10){pending++;continue;}if(modal.open||!syncStillSame(want)){pending++;continue;}
+      try{g=await syncRequest('/api/events','POST',{...want.body,id,source:want.source,localId:want.localId});writes++;}catch(err){if(err.status!==409)throw err;g=await syncGet(id);}
+      assertLive();if(g)byId.set(id,g);
+     }
+     if(!g||!syncSourceMatches(g,want)||syncCanonical(g)!==local){conflicts++;continue;}syncSetLink(key,want,g);continue;
+   }
+   const lc=local!==link.local,rc=!!g&&syncCanonical(g)!==link.remote;
+   if(!g||g.status==='cancelled'){
+    if(link.missing&&!lc)continue;
+    if(lc){conflicts++;continue;} // don't recreate a deleted remote event or overwrite a competing edit
+    if(want.source==='schedule'&&want.once){if(syncApplyLocal(want,null)){syncState.links[key]={...link,tombstone:true};syncStore();}else conflicts++;}
+    else{link.missing=true;syncStore();}continue;
+   }
+   if(!syncSourceMatches(g,want)||!syncSafe(g)){conflicts++;continue;}
+   if(lc&&rc){if(local===syncCanonical(g))syncSetLink(key,want,g);else conflicts++;continue;}
+   if(rc){if(want.source==='schedule'&&want.once&&syncApplyLocal(want,g)){const next=syncDesired().get(key);if(next)syncSetLink(key,next,g);else{ // moved outside sync window: preserve link, not delete
+       link.date=syncDayOf(g.start);link.remote=syncCanonical(g);link.local=link.remote;link.etag=g.etag;syncStore();
+      }}else conflicts++;continue;}
+   if(lc){if(writes>=10||modal.open||!syncStillSame(want)){pending++;continue;}try{g=await syncRequest('/api/events/'+id,'PATCH',want.body,g.etag);writes++;assertLive();byId.set(id,g);syncSetLink(key,want,g);}catch(err){if([403,404,409,410,412].includes(err.status)){conflicts++;continue;}throw err;}}
+   else if(g.etag!==link.etag||link.missing)syncSetLink(key,want,g);
+  }
+  for(const [key,link] of Object.entries(syncState.links)){assertLive();if(link.tombstone||desired.has(key)||!syncOwnDeleted(link,syncDesired().get(key)))continue;if(writes>=10||modal.open){pending++;continue;}const g=byId.get(link.id)||await syncGet(link.id);assertLive();if(syncDesired().has(key))continue;if(!g||g.status==='cancelled'){syncState.links[key]={...link,tombstone:true};syncStore();continue;}
+   if(!syncSafe(g)||!syncSourceMatches(g,link)||syncCanonical(g)!==link.remote){conflicts++;continue;}
+   try{await syncRequest('/api/events/'+link.id,'DELETE',undefined,g.etag);writes++;assertLive();byId.delete(link.id);syncState.links[key]={...link,tombstone:true};syncStore();}catch(err){if([403,404,409,410,412].includes(err.status)){conflicts++;continue;}throw err;}
+  }
+  assertLive();const active=syncDesired(),hidden=new Set(Object.entries(syncState.links).filter(([k,v])=>active.has(k)&&!v.tombstone).map(([,v])=>v.id));
+  syncState.remote=[...byId.values()].filter(g=>!hidden.has(g.id)&&g.status!=='cancelled').map(g=>({...g,attendees:g.attendees?.length?[{}]:undefined}));syncState.last=Date.now();syncStore();syncStatus(conflicts?`要確認 ${conflicts}件${pending?'・未反映 '+pending+'件':''}`:pending?`同期中：残り ${pending}件`:'同期済み');if(pending)syncQueue(12000);
+ }catch(err){if(epoch!==syncEpoch)return;if(err.status===401){syncStatus('再接続が必要');}else if(err.status===409&&err.message==='reconnect_required'){syncStatus('Googleの再認証が必要');}else syncStatus('同期を一時停止（通信・保存を確認）');}
+ finally{syncBusy=false;syncRefreshUI();}
+}
+function syncQueue(ms=900){if(!syncToken)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(syncBusy){syncQueue(3000);return;}if(navigator.locks?.request)navigator.locks.request('my-life-calendar-sync',{ifAvailable:true},lock=>lock?syncRun():undefined).catch(()=>{});else syncRun();},ms);}
+function syncOpen(){const range=syncRange();const linked=!!syncToken;openModal('Googleカレンダー連携',`<p>状態：${e(syncMessage)}</p><p class="muted">${syncState.last?'最終取得：'+e(new Date(syncState.last).toLocaleString('ja-JP'))+'<br>':''}対象：${e(range.from)} 〜 ${e(syncDay(range.to,-1))}（毎日更新）</p><p class="muted">Googleのメインカレンダーに接続します。通常の予定は双方向。課題・授業・バイト・My Lifeの繰り返し予定は個別の日付に書き出します。Googleで変更された書き出し予定は自動上書きせず要確認とします。招待・複数日・Googleの繰り返し予定には編集制限があります。</p>${linked?`<div class="stack">${btn('今すぐ同期','sync-now','secondary wide')}${btn('この端末の連携を解除','sync-disconnect','secondary wide')}</div>`:''}<p class="muted">接続には最初の1回だけ本人確認用キーが必要です。秘密鍵はこの端末に保存せず、端末用の認証情報のみ保存します。既存のGoogle予定と同じ予定がMy Lifeに登録済みなら、初回に重複する場合があります。</p>${linked?'':field('SYNC_ADMIN_KEY','syncKey','','password','required autocomplete="off" spellcheck="false"')}`,linked?null:async f=>{const key=String(f.get('syncKey')||'').trim();if(!key)return;if(!confirm('予定・未提出課題・時間割・バイトをGoogleカレンダーに同期しますか？ 既存のGoogle予定と重複する場合があります。'))return;const submit=form.querySelector('[type=submit]');if(submit)submit.disabled=true;try{const result=await syncRequest('/api/pair','POST',undefined,undefined,key);if(typeof result.deviceToken!=='string')throw Error();localStorage.setItem(SYNC_TOKEN,result.deviceToken);syncToken=result.deviceToken;syncEpoch++;closeModal();syncStatus('接続済み');syncQueue();toast('カレンダー連携を開始しました');}catch{toast('接続できませんでした。キーと通信を確認してください。');}finally{if(submit)submit.disabled=false;}},{save:'接続する'});}
+function syncDisconnect(){if(!confirm('この端末の自動同期を停止しますか？ GoogleとMy Lifeの予定は削除しません。'))return;syncEpoch++;syncToken='';clearTimeout(syncTimer);try{localStorage.removeItem(SYNC_TOKEN);syncState.remote=[];syncStore();}catch{}closeModal();syncStatus('未接続');}
+function syncExternal(date){if(!syncToken)return [];return syncState.remote.flatMap(g=>{const a=syncDayOf(g.start),b=syncDayOf(g.end);if(!a||!b)return [];const allDay=!!g.start.date;const last=allDay||g.end.dateTime&&syncJST(g.end.dateTime).slice(11,16)==='00:00'?syncDay(b,-1):b;if(date<a||date>last)return [];return [{id:'google:'+g.id,title:g.summary||'（タイトルなし）',memo:g.description||'',room:g.location||'',date,kind:'event',allDay,start:!allDay&&date===a?syncJST(g.start.dateTime).slice(11,16):'',end:!allDay&&date===b?syncJST(g.end.dateTime).slice(11,16):'',google:true}];});}
+function syncEditExternal(id){const g=syncState.remote.find(x=>'google:'+x.id===id);if(!g)return;const safe=syncSafe(g)&&!g.extendedProperties?.private?.myLifeSource&&!!syncRemoteRecord(g,{})&&!(g.description||'').includes('<');const view=`<p class="muted">Googleカレンダー</p><p>${e(syncDayOf(g.start))} 〜 ${e(syncDayOf(g.end))}</p><p class="preline">${e(g.description||'')}</p>`;
+ if(!safe){openModal(g.summary||'Googleの予定',view+'<p class="muted">この予定はGoogleカレンダーまたはiPhone側で編集してください。</p>');return;}
+ const r=syncRemoteRecord(g,{});openModal('Googleの予定を編集',field('予定名','title',r.title,'text','required maxlength="200"')+field('日付','date',r.date,'date','required')+checkField('終日予定','allDay',r.allDay)+`<div class="two">${field('開始','start',r.start,'time')}${field('終了','end',r.end,'time')}</div>`+area('メモ','memo',r.memo),async f=>{const title=String(f.get('title')||'').trim(),date=f.get('date'),allDay=f.has('allDay'),start=allDay?'':f.get('start'),end=allDay?'':f.get('end');if(!title||!dateOK(date)||end&&!start||start&&end===start)return toast('日付・時刻を確認してください');try{const edited=await syncRequest('/api/events/'+encodeURIComponent(g.id),'PATCH',syncBody(title,f.get('memo'),'',date,start,end,allDay),g.etag);syncState.remote=syncState.remote.map(x=>x.id===g.id?edited:x);syncStore();closeModal();render();syncQueue();toast('Googleの予定を更新しました');}catch{toast('更新できませんでした。再同期してからお試しください。');}},{remove:async()=>{if(!confirm('Googleカレンダーからもこの予定を削除しますか？'))return;try{await syncRequest('/api/events/'+encodeURIComponent(g.id),'DELETE',undefined,g.etag);syncState.remote=syncState.remote.filter(x=>x.id!==g.id);syncStore();closeModal();render();syncQueue();toast('削除しました');}catch{toast('削除できませんでした。再同期してください。');}}});}
+
+function syncDisconnectForRestore(){syncEpoch++;syncToken='';clearTimeout(syncTimer);localStorage.removeItem(SYNC_TOKEN);syncState.links={};syncState.remote=[];syncState.last=0;syncStore();syncMessage='バックアップ復元後は再接続が必要';}
+render();initSW();refreshWeather();syncQueue(300);
+setInterval(()=>{if(document.visibilityState==='visible')syncQueue(0);},90000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncQueue(200);});
+window.addEventListener('online',()=>syncQueue(200));
 setInterval(()=>{if(document.visibilityState==='visible')refreshWeather();},30*60*1000);
 setInterval(()=>{if(document.visibilityState==='visible')updateWeatherView();},60*1000);
 
