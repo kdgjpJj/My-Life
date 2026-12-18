@@ -33,3 +33,6 @@ body:has(.schedule-calendar){background:var(--surface)}
 .schedule-footer{margin-top:5px}
 :root[data-theme=dark] .month-more,:root[data-theme=dark] .schedule-day.saturday .day-num{color:#91b3f1}
 @media(min-width:560px){.schedule-calendar{margin-left:0;margin-right:0}.schedule-grid .day.schedule-day{height:130px}.month-events{grid-auto-rows:16px}.month-event{font-size:11px;line-height:16px;gap:3px;padding:0 2px}.month-time{font-size:10px}.schedule-day-head{font-size:13px}}
+
+/* Release history: retain chronological entries in a scrollable existing dialog. */
+.release-summary{margin-bottom:12px}.release-entry{padding:14px 0;border-top:1px solid var(--line)}.release-entry:first-child{border-top:0;padding-top:4px}.release-entry:last-child{padding-bottom:2px}.release-entry h3{font-size:16px}.release-current{background:var(--surface2);color:var(--text);font-size:11px;border-radius:999px;padding:4px 9px;font-weight:650;white-space:nowrap}.release-title{font-size:14px;font-weight:650;margin:6px 0}.release-changes{font-size:13px;line-height:1.65;margin:0;padding-left:1.3em;overflow-wrap:anywhere}.release-changes li+li{margin-top:4px}

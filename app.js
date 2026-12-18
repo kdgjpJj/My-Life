@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.3.2', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.3.3', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -91,7 +91,7 @@ function calendar(k){if(k==='schedule')return scheduleMonth();const c=getCal(k),
  html+=`<button type="button" class="day ${k==='gym'?'gym':k==='tasks'?'assignment':k==='shifts'?'shift':''} ${hit?'hit':''} ${sel?'selected':''} ${now?'today':''}" data-act="cal-day" data-cal="${k}" data-date="${s}" aria-label="${e(shortDate(s)+(hit?' 記録あり':''))}" ${k==='gym'?`aria-pressed="${hit}"`:''}><span class="day-num">${day}</span>${k==='tasks'||k==='schedule'?`<span class="dots">${marker}</span>`:marker}</button>`;}
  return card(`<div class="calendar-head">${ib('left','cal-prev','前月',`data-cal="${k}"`)}<strong>${y}年${m}月</strong>${ib('right','cal-next','翌月',`data-cal="${k}"`)}</div><div class="calendar">${html}</div><div class="row between" style="margin-top:8px"><span class="muted">${e(shortDate(c.selected))}</span>${btn('今日','cal-today','text-btn',`data-cal="${k}"`)}</div>`);}
 function home(){const s=today(),events=allEvents(s,data.settings.filters),cls=nextEvent('class'),shift=nextEvent('shift');const subtitles={tasks:`未提出 ${data.tasks.filter(t=>t.status!=='done').length}件`,gym:`今月の利用 ${data.gym.filter(d=>month(d)===month(s)).length}回`,timetable:cls?`${cls.date===s?'次：':shortDate(cls.date)+' '}${cls.title}`:'時間割を確認',schedule:`今日の予定 ${events.length}件`,shopping:`未購入 ${data.shopping.filter(t=>!t.done).length}件`,wishes:`登録済み ${data.wishes.filter(t=>!t.done).length}件`,shifts:shift?`${shift.date===s?'今日':shortDate(shift.date)} ${shift.start}〜`:'シフトを確認',notes:`保存済み ${data.notes.length}件`};
- return homeHeader(s)+updateBanner()+card(`<div class="row between"><h2>今日の予定</h2>${btn('予定を開く '+icon('right'),'go-schedule','text-btn')}</div>${events.length?events.map(eventLine).join(''):empty('今日の予定はありません','calendar')}`)+section('マイライフ')+`<div class="tile-grid">${data.settings.order.filter(k=>!data.settings.hidden.includes(k)).map(k=>{const f=features[k];return `<button class="tile" data-act="go-${k}" ${accent(f.color)}><span class="tile-icon">${icon(f.icon)}</span><span class="tile-title">${f.name}</span><span class="tile-sub clamp">${e(subtitles[k])}</span></button>`;}).join('')}</div>`;}
+ return homeHeader(s)+updateBanner()+card(`<div class="row between"><h2>今日の予定</h2>${btn('予定を開く '+icon('right'),'go-schedule','text-btn')}</div>${events.length?events.map(eventLine).join(''):empty('今日の予定はありません','calendar')}`)+`<div class="tile-grid">${data.settings.order.filter(k=>!data.settings.hidden.includes(k)).map(k=>{const f=features[k];return `<button class="tile" data-act="go-${k}" ${accent(f.color)}><span class="tile-icon">${icon(f.icon)}</span><span class="tile-title">${f.name}</span><span class="tile-sub clamp">${e(subtitles[k])}</span></button>`;}).join('')}</div>`;}
 function taskRow(t){const n=t.due?diffDays(t.due,today()):null,status=t.status==='done'?'提出済み':t.status==='doing'?'作業中':'未着手';const due=n===null?'期限なし':n<0?`${-n}日超過`:n===0?'今日まで':n===1?'明日まで':`残り${n}日`;return `<div class="item-row"><input class="check" type="checkbox" aria-label="${e(t.title)} 提出済み" data-change="task-check" data-id="${e(t.id)}" ${t.status==='done'?'checked':''}><span class="color-dot" ${accent(color(t.color))}></span><button class="grow" style="text-align:left;padding:4px 0" data-act="edit-task" data-id="${e(t.id)}"><div class="strong wrap ${t.status==='done'?'done':''}">${e(t.title)}</div><div class="muted">${e([t.subject,t.due?shortDate(t.due)+(t.time?' '+t.time:''):'期限なし',status].filter(Boolean).join(' ・ '))}</div></button><span class="small" style="color:${t.status!=='done'&&n!==null&&n<=1?'var(--danger)':'var(--muted)'};white-space:nowrap">${e(t.status==='done'?'提出済':due)}</span></div>`;}
 function tasks(){const c=getCal('tasks'),a=data.tasks,open=a.filter(t=>t.status!=='done').length,doing=a.filter(t=>t.status==='doing').length,done=a.length-open;let rows=a.filter(t=>UI.taskFilter==='all'||UI.taskFilter==='open'&&t.status!=='done'||UI.taskFilter==='done'&&t.status==='done'||UI.taskFilter==='day'&&t.due===c.selected).sort((a,b)=>(a.status==='done')-(b.status==='done')||(a.due||'9999').localeCompare(b.due||'9999')||a.time.localeCompare(b.time));return top('課題管理',ib('plus','add-task','課題を追加'))+`<div class="stat-grid">${[[open,'未提出','#5277bb'],[doing,'うち作業中','#b98b48'],[done,'提出済み','#539775']].map(([n,l,col])=>`<div class="stat"><b style="color:${col}">${n}</b><span>${l}</span></div>`).join('')}</div>`+calendar('tasks')+`<div class="pill-row">${[['open','未提出'],['all','すべて'],['done','提出済み'],['day',shortDate(c.selected)]].map(([k,l])=>btn(e(l),'task-filter','pill '+(UI.taskFilter===k?'active':''),`data-filter="${k}"`)).join('')}</div>`+card(rows.length?rows.map(taskRow).join(''):empty('課題はありません','book'))+btn(icon('plus')+' 課題を追加','add-task','primary wide');}
 function gym(){const c=getCal('gym'),n=data.gym.filter(d=>month(d)===c.month).length,hit=data.gym.includes(today());return top('ジム管理')+card(`<div class="stat-large"><p class="muted">${Number(c.month.slice(5))}月の利用回数</p><b>${n}</b> 回</div>`)+calendar('gym')+btn(hit?'今日の利用記録を取り消す':icon('check')+' 今日ジムに行った','gym-today','primary wide')+`<p class="muted" style="text-align:center;margin-top:12px">日付をタップして利用記録を追加・取り消しできます。</p>`;}
@@ -134,8 +134,110 @@ function quick(){openModal('クイック追加',`<div class="stack">${[['課題'
 function exportData(){try{const blob=new Blob([JSON.stringify({app:'My Life',version:VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`MyLife-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('バックアップを書き出しました。');}catch(err){toast('バックアップを書き出せませんでした。');}}
 $('#import-file').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;try{if(file.size>20*1024*1024)throw Error('バックアップファイルが大きすぎます。');const raw=JSON.parse(await file.text()),next=validData(raw.data||raw);if(!confirm('現在のデータをこのバックアップで置き換えますか？'))return;if(syncBusy){toast('同期中です。少し後に復元してください。');return;}syncDisconnectForRestore();localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError='';render();refreshWeather();toast('バックアップを復元しました。');}catch(err){toast(err.message||'復元できませんでした。');}});
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
-const changes=['GDSの時刻指定オートメーション連携・自動取得（任意）','iPhoneショートカットからGDS予定を端末内に取り込み（読み取り専用）','外部CalDAVカレンダーの登録・表示・自動更新（読み取り専用）','予定管理の月表示に開始時刻・予定名・色付きの帯を追加（最大6件、超過件数を表示）','Googleカレンダー連携と自動同期','通常予定の双方向同期・課題、授業、バイトの書き出し','既存のホーム画面・天気予報・保存データを維持'];
-function history(){openModal('アップデート履歴',`<h3>Version ${VERSION}</h3><p class="muted" style="margin:5px 0 12px">月カレンダー表示の改善</p>${changes.map(t=>`<p style="margin:8px 0">・${e(t)}</p>`).join('')}`);}
+// Keep earlier entries when adding a new release. Newest first.
+const releaseHistory=[
+  {
+    "version": "1.3.3",
+    "title": "ホーム画面とアップデート履歴の改善",
+    "changes": [
+      "ホームの「今日の予定」下の「マイライフ」見出しを削除",
+      "アップデート履歴に初期版からの各バージョンと変更内容を表示",
+      "Googleカレンダー・GDSの同期機能と既存データを維持"
+    ]
+  },
+  {
+    "version": "1.3.2",
+    "title": "GDS定期自動同期",
+    "changes": [
+      "GDSの定期送信・自動取得に対応（任意設定）",
+      "GDS送信データは暗号化保存・Googleとは分離",
+      "手動取り込みと既存機能を維持"
+    ]
+  },
+  {
+    "version": "1.3.1",
+    "title": "GDSショートカット連携",
+    "changes": [
+      "iPhoneショートカットからGDS予定を端末内に取り込む",
+      "GDS Laboratory・GDS Absenceの色分けと表示切り替え",
+      "Google同期・CalDAV・既存機能は維持"
+    ]
+  },
+  {
+    "version": "1.3.0",
+    "title": "外部カレンダー連携",
+    "changes": [
+      "外部CalDAVカレンダーの追加・表示・自動更新（読み取り専用）",
+      "Google双方向同期と既存の機能を維持"
+    ]
+  },
+  {
+    "version": "1.2.2",
+    "title": "絞り込みボタンの配置改善",
+    "changes": [
+      "予定管理の絞り込みボタン（予定・授業・課題・バイト）を月カレンダーの下に移動",
+      "その他の機能・表示・同期設定は維持"
+    ]
+  },
+  {
+    "version": "1.2.1",
+    "title": "月カレンダーの表示改善",
+    "changes": [
+      "予定管理の月カレンダーを白背景・色付き予定帯に変更",
+      "開始時刻と予定名を1日最大6件表示・超過件数を表示",
+      "Googleカレンダー双方向同期と既存機能を維持"
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "title": "Googleカレンダー連携",
+    "changes": [
+      "Googleカレンダー連携・アプリ起動中の自動同期（試験版）",
+      "通常予定の双方向同期",
+      "課題・時間割・バイト・繰り返し予定の日付別書き出し",
+      "既存のデザイン・天気予報・保存データを維持"
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "title": "天気予報の精度・表示改善",
+    "changes": [
+      "天気アイコンを細い線のシンプルなデザインに変更",
+      "気象庁の時間帯別降水確率（6時間）を優先",
+      "天気の変化（のち・時々・一時）を複合アイコンで表示",
+      "取得できない場合はOpen-Meteoの1時間予報で代替",
+      "既存のホーム画面・8機能・保存データ・アイコンを維持"
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "title": "天気予報を追加",
+    "changes": [
+      "ホーム画面に天気予報を追加",
+      "地域変更・現在地・表示切替",
+      "24時間・週間予報と前回情報の保存",
+      "既存データとアイコンは維持"
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "title": "初期画面の不具合修正",
+    "changes": [
+      "ブラウザ標準機能と変数名が衝突し、初期画面が表示されない不具合を修正",
+      "既存データの保存形式を維持"
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "title": "初期リリース",
+    "changes": [
+      "課題管理・ジム管理・時間割・予定管理・買い物リスト・欲しいものリスト・バイト管理・メモを搭載",
+      "iPhoneのホーム画面・オフライン利用に対応",
+      "バックアップ・アプリ内更新確認に対応"
+    ]
+  }
+];
+function history(){openModal('アップデート履歴',`<p class="muted release-summary">初期版から現在までの変更内容（${releaseHistory.length}バージョン）</p><div class="release-history">${releaseHistory.map(r=>`<section class="release-entry"><div class="row between"><h3>Version ${e(r.version)}</h3>${r.version===VERSION?'<span class="release-current">使用中</span>':''}</div><p class="release-title">${e(r.title)}</p><ul class="release-changes">${r.changes.map(t=>`<li>${e(t)}</li>`).join('')}</ul></section>`).join('')}</div>`);}
 async function checkUpdate(manual=false){if(!navigator.serviceWorker||!UI.reg){if(manual)toast('公開URLからアプリを開いてください。');return;}try{const resp=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!resp.ok)throw Error('network');const v=await resp.json();if(typeof v.version==='string'&&v.version!==VERSION){UI.update={version:v.version,changes:Array.isArray(v.changes)?v.changes.filter(x=>typeof x==='string'):[]};UI.updateText='更新あり';}else if(!UI.reg.waiting){UI.update=null;UI.updateText='最新版';}await UI.reg.update();if(UI.reg.waiting&&!UI.update)UI.update={version:'新バージョン',changes:[]};if(!modal.open)render();if(manual)toast(UI.update?'アップデートがあります。':'最新版です。');}catch(err){if(manual)toast('更新を確認できません。通信状況をご確認ください。');}}
 function showUpdate(){if(!UI.update)return;openModal('アップデートがあります',`<p class="strong">${VERSION} → ${e(UI.update.version||'新バージョン')}</p><div class="divider"></div>${(UI.update.changes||[]).map(t=>`<p style="margin:8px 0">・${e(t)}</p>`).join('')}<p class="muted" style="margin:14px 0">登録済みのデータを保持したままアプリを更新します。大切なデータは事前にバックアップしてください。</p>${btn('今すぐアップデート','apply-update','primary wide')}`);}
 async function applyUpdate(){if(!UI.reg)return toast('更新できませんでした。');if(UI.applying)return;UI.applying=true;toast('アップデートを確認中…');try{await UI.reg.update();let worker=UI.reg.waiting;if(!worker&&UI.reg.installing){const installing=UI.reg.installing;await new Promise(resolve=>{const f=()=>{if(['installed','redundant','activated'].includes(installing.state))resolve();};installing.addEventListener('statechange',f);f();setTimeout(resolve,10000);});worker=UI.reg.waiting;}if(!worker){UI.applying=false;return toast('更新ファイルがまだ準備できていません。少し後に再確認してください。');}worker.postMessage({type:'SKIP_WAITING'});setTimeout(()=>{if(UI.applying){UI.applying=false;toast('更新が完了しませんでした。もう一度お試しください。');}},10000);}catch(err){UI.applying=false;toast('更新できませんでした。通信状況をご確認ください。');}}
