@@ -12,3 +12,24 @@
 .weather-symbol{display:inline-flex;align-items:center;justify-content:center}.weather-conditions .weather-symbol{font-size:18px}.weather-art-sun{color:#dc922b}.weather-art-moon{color:#8b9ab7}.weather-art-cloud{color:#858f9d}.weather-art-rain,.weather-art-snow{color:#5277bb}.weather-art-thunder{color:#a08038}.weather-art-fog{color:#858f9d}.weather-art-mixed{color:#858f9d}
 :root[data-theme=dark] .weather-art-sun{color:#ffc365}:root[data-theme=dark] .weather-art-rain,:root[data-theme=dark] .weather-art-snow{color:#91b3f1}:root[data-theme=dark] .weather-art-cloud,:root[data-theme=dark] .weather-art-fog{color:#b3bdca}:root[data-theme=dark] .weather-art-thunder{color:#ebc46b}
 @media(max-width:370px){.weather-conditions .weather-symbol{font-size:17px}}
+
+/* 1.2.1 — white, compact month schedule; other calendars unchanged. */
+body:has(.schedule-calendar){background:var(--surface)}
+.schedule-calendar{padding:10px 0 6px;margin-left:-12px;margin-right:-12px;border-radius:12px;box-shadow:none}
+.schedule-calendar .calendar-head,.schedule-footer{padding:0 10px}
+.schedule-grid{gap:0;border-left:1px solid var(--line);border-top:1px solid var(--line);background:var(--surface)}
+.schedule-grid .weekday{background:var(--surface2);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:650;padding:6px 0}
+.schedule-grid .day.schedule-day{height:118px;min-height:0;min-width:0;align-items:stretch;justify-content:flex-start;gap:2px;padding:2px 1px 3px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:var(--surface);text-align:left;overflow:hidden}
+.schedule-grid .schedule-day.selected{box-shadow:inset 0 0 0 2px #5277bb;z-index:1}
+.schedule-grid .schedule-day.outside{background:var(--surface2)}
+.schedule-day-head{display:flex;justify-content:space-between;align-items:center;gap:1px;height:17px;flex:none;padding:0 2px;min-width:0;font-size:12px;line-height:1}
+.schedule-day.sunday .day-num{color:#c66a66}.schedule-day.saturday .day-num{color:#5277bb}.schedule-day.outside .day-num{opacity:.65}
+.schedule-day.today .day-num{font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.month-more{font-size:9px;color:#5277bb;font-weight:650;white-space:nowrap}
+.month-events{display:grid;grid-auto-rows:14px;gap:1px;width:100%;min-width:0;overflow:hidden}
+.month-event{display:flex;align-items:center;gap:1px;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;padding:0 1px;border-radius:2px;background:color-mix(in srgb,var(--accent) 28%,var(--surface));color:var(--text);font-size:10px;font-weight:650;line-height:14px}
+.month-time{flex:none;font-size:9px;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.month-title{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:clip}
+.schedule-footer{margin-top:5px}
+:root[data-theme=dark] .month-more,:root[data-theme=dark] .schedule-day.saturday .day-num{color:#91b3f1}
+@media(min-width:560px){.schedule-calendar{margin-left:0;margin-right:0}.schedule-grid .day.schedule-day{height:130px}.month-events{grid-auto-rows:16px}.month-event{font-size:11px;line-height:16px;gap:3px;padding:0 2px}.month-time{font-size:10px}.schedule-day-head{font-size:13px}}
