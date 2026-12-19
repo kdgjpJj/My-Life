@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.4.3', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.4.5', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -107,7 +107,7 @@ function settingRow(ic,label,act,val=''){return `<button class="press-row" data-
 function updateBanner(){return UI.update?`<div class="banner"><div class="row">${icon('download')}<div class="grow"><b>アップデートがあります</b><p class="muted">${e(VERSION)} → ${e(UI.update.version||'新バージョン')}</p></div>${btn('確認','show-update','secondary')}</div></div>`:'';}
 function settings(){return top('設定')+updateBanner()+section('外観')+card(settingRow('sun','テーマ','theme',({light:'ライト',dark:'ダーク',system:'端末に合わせる'})[data.settings.theme])+settingRow('grid','ホーム画面の編集','home-settings'))+section('天気予報')+card(settingRow('sun','ホーム画面の天気','weather-settings',data.settings.weather.enabled?'表示':'非表示')+settingRow('pin','表示する地域','weather-region',data.settings.weather.name))+section('カレンダー連携')+card(settingRow('calendar','Googleカレンダー連携','sync-open',syncMessage)+settingRow('calendar','GDSカレンダー連携','gds-manage',gdsState.rows.length+'件')+settingRow('calendar','外部カレンダー（CalDAV）','dav-manage',davAccounts.length+'件'))+section('データ管理')+card(settingRow('download','バックアップを保存','export')+settingRow('upload','バックアップから復元','import'))+`<p class="muted">データはこの端末内に保存されます。機種変更やサイトデータ削除の前にバックアップを保存してください。</p>`+section('アプリ情報')+card(settingRow('refresh','アップデートを確認','check-update',UI.updateText)+settingRow('info','アップデート履歴','history')+settingRow('home','iPhoneへの追加方法','install-help'))+`<div class="version"><b>My Life</b><p class="muted">Version ${VERSION}</p></div>`;}
 function applyTheme(){const dark=data.settings.theme==='dark'||data.settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#15161a':'#f4f5f8';}
-function render(){applyTheme();const views={home,tasks,gym,timetable,schedule,shifts,shopping:()=>listPage('shopping'),wishes:()=>listPage('wishes'),notes,settings,search:searchPage,ai:aiPage};app.innerHTML=(loadError?`<div class="banner warning">${e(loadError)}</div>`:'')+(views[UI.page]||home)();nav.innerHTML=`<div class="nav-inner">${[['home','home','ホーム'],['schedule','calendar','予定'],['quick','plus','追加'],['ai','sparkles','AI'],['settings','settings','設定']].map(([p,ic,l])=>`<button class="nav-btn ${UI.page===p?'active':''}" data-act="${p==='quick'?'quick':'go-'+p}" ${UI.page===p?'aria-current="page"':''}>${p==='quick'?`<span class="nav-plus">${icon(ic)}</span>`:icon(ic)}<span>${l}</span></button>`).join('')}</div>`;davQueue();}
+function render(){const prior=UI.page==='ai'?$('.ai-thread'):null;const scroll=prior?{id:prior.dataset.chat,count:prior.dataset.count,top:prior.scrollTop,atEnd:prior.scrollHeight-prior.clientHeight-prior.scrollTop<45}:null;app.classList.toggle('ai-active',UI.page==='ai');applyTheme();const views={home,tasks,gym,timetable,schedule,shifts,shopping:()=>listPage('shopping'),wishes:()=>listPage('wishes'),notes,settings,search:searchPage,ai:aiPage};app.innerHTML=(loadError?`<div class="banner warning">${e(loadError)}</div>`:'')+(views[UI.page]||home)();nav.innerHTML=`<div class="nav-inner">${[['home','home','ホーム'],['schedule','calendar','予定'],['quick','plus','追加'],['ai','sparkles','AI'],['settings','settings','設定']].map(([p,ic,l])=>`<button class="nav-btn ${UI.page===p?'active':''}" data-act="${p==='quick'?'quick':'go-'+p}" ${UI.page===p?'aria-current="page"':''}>${p==='quick'?`<span class="nav-plus">${icon(ic)}</span>`:icon(ic)}<span>${l}</span></button>`).join('')}</div>`;if(UI.page==='ai'){const thread=$('.ai-thread');if(thread)thread.scrollTop=scroll&&scroll.id===thread.dataset.chat&&scroll.count===thread.dataset.count&&!scroll.atEnd?scroll.top:thread.scrollHeight;}davQueue();}
 // All editors use the same native dialog; form data is escaped before display.
 const field=(label,name,val='',type='text',extra='')=>`<div class="field"><label for="f-${name}">${e(label)}</label><input class="entry" id="f-${name}" name="${name}" type="${type}" value="${e(val)}" ${extra}></div>`;
 const area=(label,name,val='',extra='')=>`<div class="field"><label for="f-${name}">${e(label)}</label><textarea class="entry" id="f-${name}" name="${name}" ${extra}>${e(val)}</textarea></div>`;
@@ -131,12 +131,14 @@ function editList(k,id){if(!['shopping','wishes'].includes(k))return;const r=dat
 function addList(k){openModal(features[k].name+'に追加',field('項目名','title','','text','required maxlength="300"'),f=>{const title=f.get('title').trim();if(!title)return toast('項目名を入力してください。');if(commit(d=>{d[k].push({id:uid(),title,done:false});}))closeModal();});}
 function editNote(id){const r=data.notes.find(n=>n.id===id),x=r||{title:'',body:'',pinned:false};openModal(r?'メモを編集':'メモを追加',field('タイトル','title',x.title,'text','maxlength="300"')+area('本文','body',x.body,'rows="8" maxlength="20000" placeholder="自由に記入できます"')+checkField('上部に固定する','pinned',x.pinned),f=>{const title=f.get('title').trim(),body=f.get('body');if(!title&&!body.trim())return toast('タイトルまたは本文を入力してください。');const item={id:r?.id||uid(),title,body,pinned:f.has('pinned'),updated:new Date().toISOString()};if(commit(d=>{d.notes=r?d.notes.map(n=>n.id===r.id?item:n):[...d.notes,item];}))closeModal();},{remove:r?()=>removeRec('notes',r.id,'メモ'):null});}
 function homeSettings(){openModal('ホーム画面の編集',`<p class="muted" style="margin-bottom:10px">上下のボタンで並び替え、チェックで表示を切り替えます。変更はその場で保存されます。</p>`+data.settings.order.map((k,i)=>`<div class="item-row"><input class="check" type="checkbox" data-change="home-visible" data-id="${k}" aria-label="${features[k].name}を表示" ${data.settings.hidden.includes(k)?'':'checked'}><span class="grow wrap">${features[k].name}</span>${btn(icon('up'),'home-move','icon-btn small',`data-id="${k}" data-dir="-1" aria-label="上へ" ${i===0?'disabled':''}`)}${btn(icon('down'),'home-move','icon-btn small',`data-id="${k}" data-dir="1" aria-label="下へ" ${i===featureKeys.length-1?'disabled':''}`)}</div>`).join(''));}
-function quick(){openModal('クイック追加',`<div class="stack">${[['課題','book','add-task'],['予定','calendar','add-event'],['シフト','work','add-shift'],['買い物','cart','quick-shopping'],['欲しいもの','heart','quick-wishes'],['メモ','note','add-note'],['ジムの利用記録','gym','quick-gym'],['時間割','school','go-timetable']].map(([l,ic,act])=>btn(icon(ic)+' '+l,act,'secondary wide')).join('')}</div>`);}
+function quick(){openModal('クイック追加',`<div class="quick-grid">${[['課題','tasks','add-task'],['予定','schedule','add-event'],['シフト','shifts','add-shift'],['買い物','shopping','quick-shopping'],['欲しいもの','wishes','quick-wishes'],['メモ','notes','add-note'],['ジムの利用記録','gym','quick-gym'],['時間割','timetable','go-timetable']].map(([l,k,act])=>{const f=features[k];return `<button type="button" class="quick-tile" data-act="${act}" ${accent(f.color)}><span class="tile-icon">${icon(f.icon)}</span><span>${e(l)}</span></button>`;}).join('')}</div>`);}
 function exportData(){try{const blob=new Blob([JSON.stringify({app:'My Life',version:VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`MyLife-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('バックアップを書き出しました。');}catch(err){toast('バックアップを書き出せませんでした。');}}
 $('#import-file').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;try{if(file.size>20*1024*1024)throw Error('バックアップファイルが大きすぎます。');const raw=JSON.parse(await file.text()),next=validData(raw.data||raw);if(!confirm('現在のデータをこのバックアップで置き換えますか？'))return;if(syncBusy){toast('同期中です。少し後に復元してください。');return;}syncDisconnectForRestore();localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError='';render();refreshWeather();toast('バックアップを復元しました。');}catch(err){toast(err.message||'復元できませんでした。');}});
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
 // Keep earlier entries when adding a new release. Newest first.
 const releaseHistory=[
+  {"version": "1.4.5", "title": "対話型データ操作の強化", "changes": ["自然な日付・時間表現を拡張し、不足情報を会話で確認", "チャット内で下書きを修正・候補選択・確定・キャンセル", "買い物・欲しいもの・同一予定の複数日登録、毎週の予定、相対的な時刻変更に対応", "確認前の保存を防ぎ、既存の同期・データ・画面を維持"]},
+  {"version": "1.4.4", "title": "AIチャット・クイック追加の画面改善", "changes": ["クイック追加の8項目をホームと同じカラーアイコンに変更", "AI画面をチャット中心に整理。会話AIの操作と説明をコンパクトに集約", "ChatGPTへのリンクを会話履歴の隣の小さなアイコンに移動", "チャット欄をスクロール可能にし、入力欄と5つの下部メニューを維持"]},
   {"version": "1.4.3", "title": "統合型AIアシスタント", "changes": ["生活管理と端末内の自由会話を一つのチャットに統合（自動判定）", "8つの生活管理機能・天気・GDSの確認、日週まとめ、空き時間・重複・集計・検索を追加", "会話から登録・編集・削除の確認画面を開く（対応する指示形式）", "会話履歴・5メニュー・Google/GDS同期を維持。端末内会話AIは試験機能"]},
   {"version": "1.4.2", "title": "端末内生成AIの試験機能", "changes": ["WebLLMによる端末内会話の試験機能を追加（軽量Qwen2.5 0.5B）", "初回は任意でモデルを読み込み、進捗・停止・エラー表示に対応", "予定・天気・課題の生活管理モードと会話モードを切り替え", "既存データ、5つの下部メニュー、Google・GDS同期を維持"]},
   {"version": "1.4.1", "title": "AIアシスタントの天気・会話改善", "changes": ["AIタブで今日・明日・明後日の天気、降水確率、傘の目安を確認", "会話内で日付と話題を引き継ぎ、予定・空き時間・天気の追加質問に対応", "取得済みの気象庁・Open-Meteo予報を利用し、情報不足や古い予報を明示", "既存の5つのメニュー、会話履歴、Google・GDS同期を維持。外部生成AIは未接続"]},
@@ -252,7 +254,7 @@ function changeMonth(k,delta){const c=getCal(k),[y,m]=c.month.split('-').map(Num
 function toggleGym(date){commit(d=>{d.gym=d.gym.includes(date)?d.gym.filter(s=>s!==date):[...d.gym,date];},data.gym.includes(date)?'記録を取り消しました':'利用日を記録しました');}
 function openEvent(kind,id,date){if(kind==='gds')return gdsDetail(id,date);if(kind==='caldav')return davDetail(id,date);if(kind==='event'&&id.startsWith('google:'))return syncEditExternal(id);if(kind==='task')return editTask(id);if(kind==='class'){const r=data.classes.find(c=>c.id===id);if(!r)return;openModal(r.title,`<p>${e(shortDate(date))} ・ ${r.period+1}限</p><p class="muted">${e(data.periods[r.period].join('〜')+' '+r.room+' '+r.teacher)}</p>${r.memo?`<p class="preline" style="margin:12px 0">${e(r.memo)}</p>`:''}<div class="stack" style="margin-top:14px">${btn('この日を休講にする','skip-class','secondary wide',`data-id="${e(id)}" data-date="${date}"`)}${btn('時間割の授業を編集','edit-class','secondary wide',`data-id="${e(id)}"`)}</div>`);return;}editOccurrence(kind,id,date);}
 function clickAction(b){const {act,id,date,cal,filter,list,kind,dir}=b.dataset;if(act.startsWith('go-')){closeModal();go(act.slice(3));return;}switch(act){
- case 'ai-local-start':aiLocalStart();break;case 'ai-local-stop':aiLocalStop();break;case 'ai-prompt':aiSend(id);break;case 'ai-new':aiNew();break;case 'ai-history':aiHistory();break;case 'ai-open':if(aiState.chats.some(c=>c.id===id)){aiState.active=id;aiDraft='';aiSave();closeModal();render();}break;case 'ai-delete':if(confirm('この会話を削除しますか？')){aiState.chats=aiState.chats.filter(c=>c.id!==id);if(!aiState.chats.length)aiState.chats=[aiBlank()];if(!aiState.chats.some(c=>c.id===aiState.active))aiState.active=aiState.chats[0].id;aiSave();render();aiHistory();}break;case 'ai-copy':aiCopy(id);break;
+ case 'ai-edit-confirm':aiEditAction(id,'confirm');break;case 'ai-edit-cancel':aiEditAction(id,'cancel');break;case 'ai-local-start':closeModal();aiLocalStart();break;case 'ai-local-stop':closeModal();aiLocalStop();break;case 'ai-local-settings':aiLocalSettings();break;case 'ai-prompt':aiSend(id);break;case 'ai-new':aiNew();break;case 'ai-history':aiHistory();break;case 'ai-open':if(aiState.chats.some(c=>c.id===id)){aiState.active=id;aiDraft='';aiSave();closeModal();render();}break;case 'ai-delete':if(confirm('この会話を削除しますか？')){aiEdits.delete(id);aiLastEdit.delete(id);aiState.chats=aiState.chats.filter(c=>c.id!==id);if(!aiState.chats.length)aiState.chats=[aiBlank()];if(!aiState.chats.some(c=>c.id===aiState.active))aiState.active=aiState.chats[0].id;aiSave();render();aiHistory();}break;case 'ai-copy':aiCopy(id);break;
  case 'gds-auto-toggle':gdsAutoToggle();break;case 'gds-auto-now':closeModal();gdsAutoRefresh(true);break;case 'gds-auto-delete':gdsAutoDelete();break;case 'gds-manage':gdsManage();break;case 'gds-import':gdsImport();break;case 'gds-paste':gdsPaste();break;case 'gds-run':location.href='shortcuts://run-shortcut?name='+encodeURIComponent('My Life GDS同期');break;case 'gds-toggle':gdsToggle(id);break;case 'gds-clear':gdsClear();break;case 'dav-manage':davManage();break;case 'dav-add':davAdd();break;case 'dav-edit':davEdit(id);break;case 'dav-refresh':closeModal();davQueue(true);toast('外部カレンダーを更新中');break;
  case 'sync-open':syncOpen();break;case 'sync-now':closeModal();syncQueue(0);break;case 'sync-disconnect':syncDisconnect();break;
  case 'quick':quick();break;case 'quick-shopping':addList('shopping');break;case 'quick-wishes':addList('wishes');break;case 'quick-gym':closeModal();getCal('gym').month=month(today());getCal('gym').selected=today();go('gym');toggleGym(today());break;
@@ -628,7 +630,7 @@ function aiWeather(q,day){
  lines.push('予報は変わる場合があります。');return lines.join('\n');
 }
 function aiDate(q){const explicit=q.match(/(?:^|\D)(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?!\d)/);if(explicit){const s=`${explicit[1]}-${pad(explicit[2])}-${pad(explicit[3])}`;return dateOK(s)?s:'invalid';}const d=dt(today());const md=q.match(/(\d{1,2})月(\d{1,2})日/);if(md){const s=`${d.getFullYear()}-${pad(md[1])}-${pad(md[2])}`;return dateOK(s)?s:'invalid';}if(/明後日|あさって/.test(q))return aiShiftDay(today(),2);if(/明日|あした/.test(q))return aiShiftDay(today(),1);if(/昨日|きのう/.test(q))return aiShiftDay(today(),-1);if(/今日|きょう|本日/.test(q))return today();return '';}
-function aiRange(q){const day=aiDate(q);if(day==='invalid')return {invalid:true};if(/今月|先月|来月/.test(q)){const t=dt(today());t.setDate(1);t.setMonth(t.getMonth()+(/今月/.test(q)?0:/先月/.test(q)?-1:/来月/.test(q)?1:0));const from=ds(t);t.setMonth(t.getMonth()+1);t.setDate(0);return {day:from,last:ds(t),explicit:true};}if(/今週|来週|先週/.test(q)){const t=dt(today()),delta=(t.getDay()+6)%7;const from=aiShiftDay(today(),-delta+(/来週/.test(q)?7:/先週/.test(q)?-7:0));return {day:from,last:aiShiftDay(from,6),explicit:true};}if(/1週間|7日間/.test(q)){const from=day||today();return {day:from,last:aiShiftDay(from,6),explicit:true};}const wd=q.match(/([日月火水木金土])曜日/);if(!day&&wd){const n=['日','月','火','水','木','金','土'].indexOf(wd[1]);const from=aiShiftDay(today(),(n-dt(today()).getDay()+7)%7);return {day:from,last:from,explicit:true};}return day?{day,last:day,explicit:true}:null;}
+function aiRange(q){const natural=aiNaturalDate(aiNumberText(q)),day=natural.date||aiDate(q);if(day==='invalid')return {invalid:true};if(day&&natural.raw){const tail=q.slice(natural.at+natural.raw.length),next=aiNaturalDate(tail);if(dateOK(next.date)&&next.date>=day&&/^\s*から/.test(tail)&&/まで/.test(tail))return {day,last:next.date,explicit:true};}if(day&&!/1週間|7日間/.test(q))return {day,last:day,explicit:true};if(/今月|先月|来月/.test(q)){const t=dt(today());t.setDate(1);t.setMonth(t.getMonth()+(/今月/.test(q)?0:/先月/.test(q)?-1:/来月/.test(q)?1:0));const from=ds(t);t.setMonth(t.getMonth()+1);t.setDate(0);return {day:from,last:ds(t),explicit:true};}if(/今週|来週|先週/.test(q)){const t=dt(today()),delta=(t.getDay()+6)%7;const from=aiShiftDay(today(),-delta+(/来週/.test(q)?7:/先週/.test(q)?-7:0));return {day:from,last:aiShiftDay(from,6),explicit:true};}if(/1週間|7日間/.test(q)){const from=day||today();return {day:from,last:aiShiftDay(from,6),explicit:true};}const wd=q.match(/([日月火水木金土])曜日/);if(!day&&wd){const n=['日','月','火','水','木','金','土'].indexOf(wd[1]);const from=aiShiftDay(today(),(n-dt(today()).getDay()+7)%7);return {day:from,last:from,explicit:true};}return day?{day,last:day,explicit:true}:null;}
 function aiValidContext(c){if(!c||!dateOK(c.day)||!aiTopics.includes(c.topic))return null;return {day:c.day,last:dateOK(c.last)&&c.last>=c.day&&c.last<=aiShiftDay(c.day,365)?c.last:c.day,topic:c.topic,query:typeof c.query==='string'?c.query.slice(0,300):'',explicit:!!c.explicit};}
 function aiIntent(q){if(/(?:とは[？?。]*$|の意味|の仕組み|の作り方|書き方|解き方|プログラムの|勉強のコツ|一般的な)/.test(q)&&!/(?:私の|自分の|今日|明日|来週|今週|今月|登録|リスト|GDS)/i.test(q))return '';if(/横断検索|まとめて検索|全部探|全体から|関連する情報|を検索|を探して/.test(q))return 'search';if(/天気|予報/.test(q)&&/予定|時間割|授業|課題|バイト/.test(q)&&/と|まとめ|一緒/.test(q))return 'summary';if(/重複|重なっ|かぶっ|被っ/.test(q))return 'overlap';if(/やること|タスク一覧|to\s*do/i.test(q))return 'todo';if(/まとめ|一日の情報|1日の情報|全部教えて/.test(q)&&/今日|明日|今週|来週|昨日|明後日|予定|生活|1週間/.test(q))return 'summary';if(/ジム.*(?:バイト|勤務)|(?:バイト|勤務).*ジム|生活記録|生活.*集計/.test(q))return 'stats';if(/空き|空いて|暇な時間|空く時間/.test(q))return 'free';if(/スケジュール.*(?:考え|提案|立て)|予定.*(?:立て|提案)|(?:今日|明日|今週|来週).*計画/.test(q))return 'plan';if(/天気|予報|降水|傘|気温|最高気温|最低気温|晴れ|曇り|寒い|暑い|雨.*(?:降|必要)|雪.*降/.test(q))return 'weather';if(/GDS|Laboratory|Absence|輪講|研究室.*(?:予定|不在|カレンダー)/i.test(q))return 'gds';if(/欲しいもの|ほしいもの|ウィッシュ/.test(q))return 'wishes';if(/買い物|買うもの|未購入/.test(q))return 'shopping';if(/ジム/.test(q))return 'gym';if(/バイト|シフト|勤務時間/.test(q))return 'shifts';if(/課題|提出|宿題/.test(q))return 'tasks';if(/時間割|授業|[1-8]限/.test(q))return 'classes';if(/メモ/.test(q))return 'notes';if(/予定|カレンダー|スケジュール/.test(q))return 'events';return '';}
 function aiResolve(q,c){const text=q.normalize('NFKC').trim(),range=aiRange(text),prev=aiValidContext(c?.context),topic=aiIntent(text);if(range?.invalid)return {invalid:true,text};const follow=!!prev&&(/^(じゃあ|では|それなら|その日|その週|そのあと|次は|あと|で[、,]|その|続き|午前|午後|夜|夕方|何時|何件|何回|どのくらい|もう少し)/.test(text)||!!range&&!topic||topic==='weather'&&prev.topic==='weather'&&/傘|降水|雨|気温|最高|最低/.test(text));const inherited=follow&&!range;const t=topic||(follow?prev.topic:'');const r=range||(inherited?prev:null);return {topic:t,day:r?.day||today(),last:r?.last||today(),explicit:!!(r?.explicit),query:topic&&topic!==prev?.topic?text:follow?prev.query||text:text,text};}
@@ -670,36 +672,230 @@ function aiReply(q,ctx){
 }
 // Write commands open an editable confirmation form; the model never selects targets or executes actions.
 function aiMutation(q){const verb=/(?:削除|消して|取り消し)(?:して|する|ください|$|[。！!？?])|(?:変更|編集|修正|更新)(?:して|する|ください|$|[。！!？?])|(?:追加|登録|記録)(?:して|する|しといて|ください|$|[。！!？?])|入れ(?:て|といて)|メモして|買った|提出済みにして/.test(q);return (/^(?:今日|昨日|本日)?(?:の)?ジム(?:に)?(?:行った|行きました)[。！!]*$/.test(q)||verb)&&/予定|カレンダー|課題|提出済み|時間割|授業|[1-8]限|バイト|シフト|ジム|買い物|買った|欲しいもの|ほしいもの|メモ|GDS|CalDAV|Laboratory|Absence/i.test(q);}
-function aiMutate(q,ctx){
- if(loadError)return '保存データを読み込めないため操作できません。';
- if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(q))return 'GDS・CalDAVは読み取り専用です。元のカレンダーを変更しません。';
- const del=/削除|消して|取り消し/.test(q),edit=!del&&/変更|編集|修正|更新|買った|提出済みにして/.test(q),quotes=aiQuote(q),key=/欲しいもの|ほしいもの/.test(q)?'wishes':/買い物|買った/.test(q)?'shopping':/メモ/.test(q)?'notes':/ジム/.test(q)?'gym':/バイト|シフト/.test(q)?'shifts':/課題|提出/.test(q)?'tasks':/時間割|授業|[1-8]限/.test(q)?'classes':'events';
- if(ctx.invalid)return '日付を確認してください。';
- if(ctx.day!==ctx.last)return '登録・変更・削除は1日ずつ指定してください。';
- const d=ctx.day, names={tasks:'課題',events:'予定',shifts:'バイト',classes:'授業',shopping:'買い物',wishes:'欲しいもの',notes:'メモ',gym:'ジム記録'},name=names[key];
- let previousPeriod='';const timeMatches=[...q.matchAll(/(午前|午後)?\s*(?:(\d{1,2}):(\d{2})|(\d{1,2})時(?:(\d{1,2})分)?)/g)].map(m=>{previousPeriod=m[1]||previousPeriod;let h=Number(m[2]??m[4]);if(previousPeriod==='午後'&&h<12)h+=12;else if(previousPeriod==='午前'&&h===12)h=0;return `${pad(h)}:${pad(Number(m[3]??m[5]??0))}`;});if(timeMatches.some(t=>!timeOK(t)))return '時刻を確認してください（例：15:00）。';
- const set=(k,v)=>{const el=form.elements.namedItem(k);if(el&&v!==undefined){if(el.type==='checkbox')el.checked=!!v;else el.value=v;}};
- const label=del?'削除':edit?'変更':'登録';
- if(key==='gym'){const had=data.gym.includes(d);if(edit)return 'ジム記録の日付を変更する場合は、元の日付の削除と新しい日付の登録を個別に行ってください。';if(del?!had:had)return `${shortDate(d)}のジム記録は${del?'ありません':'すでに登録されています'}。`;openModal('AI：ジム記録の'+label,`<p>${e(shortDate(d))} の記録を${label}しますか？</p>`,()=>{if(data.gym.includes(d)!==had){toast('記録が変わりました。もう一度確認してください。');closeModal();return;}if(commit(x=>{x.gym=del?x.gym.filter(v=>v!==d):[...x.gym,d];}))closeModal();},{save:label+'する'});return '確認画面で日付を確認し、実行してください。';}
- if(del||edit){
-  let target=quotes[0];if(!target){target=q.replace(/^(?:今日|明日|明後日|昨日|\d{1,2}月\d{1,2}日)(?:の)?/,'').replace(/^(?:予定|課題|買い物リスト|欲しいものリスト|メモ|時間割|授業|バイト|シフト)(?:の|：|:)?/,'').replace(/(?:を|の)?(?:削除|変更|編集|修正|更新|消して|取り消し|買った|提出済みにして).*$/,'').replace(/(?:を|の)$/,'').trim();}
-  let rows=data[key].filter(r=>target?aiNorm(r.title)===aiNorm(target):key==='shifts'&&ctx.explicit);if(ctx.explicit&&['events','shifts'].includes(key))rows=rows.filter(r=>occurrence(r,d));if(ctx.explicit&&key==='tasks')rows=rows.filter(r=>r.due===d);if(key==='events'&&!rows.length&&target&&ctx.explicit){const g=syncExternal(d).filter(a=>aiNorm(a.title)===aiNorm(target));if(g.length===1){syncEditExternal(g[0].id);return 'Googleの予定を確認画面で操作してください。削除は画面の削除ボタンから確認して実行します。';}}
-  if(rows.length!==1)return `${rows.length?'同じ名前の候補が複数あります。':'一致する項目がありません。'}「項目名」を正確に指定してください。予定・バイトは日付も指定できます。`;
-  const r=rows[0],snapshot=JSON.stringify(r),occ=['events','shifts'].includes(key)&&r.repeat==='weekly';if(occ&&!ctx.explicit)return '繰り返し予定は変更・削除する日付を指定してください。全体の変更は管理画面で行えます。';
-  if(del){openModal('AI：'+name+'の削除',`<p class="preline">${e(r.title||'無題')}${occ?'\n'+e(shortDate(d))+' のみ':r.date?'\n'+e(r.date):r.due?'\n期限 '+e(r.due):''}</p><p class="muted">${occ?'この日だけ削除します。': '選択した1件を削除します。'} Google同期対象の場合はGoogle側にも反映されます。</p>`,()=>{if(JSON.stringify(data[key].find(x=>x.id===r.id))!==snapshot){toast('内容が変わりました。もう一度確認してください。');closeModal();return;}if(commit(x=>{if(occ)x[key].find(a=>a.id===r.id).exceptions[d]=null;else x[key]=x[key].filter(a=>a.id!==r.id);},'削除しました'))closeModal();},{save:'削除する'});return '削除する対象を確認画面に表示しました。まだ削除していません。';}
-  if(key==='tasks')editTask(r.id);else if(key==='classes')editClass(r.id);else if(key==='notes')editNote(r.id);else if(['shopping','wishes'].includes(key))editList(key,r.id);else editOccurrence(key==='shifts'?'shift':'event',r.id,occ?d:r.date);
-  if(quotes[1])set(key==='notes'&&/本文/.test(q)?'body':'title',quotes[1]);if(timeMatches.length){set(key==='tasks'?'time':'start',timeMatches[0]);if(timeMatches[1])set('end',timeMatches[1]);}if(/提出済みにして/.test(q))set('status','done');if(/買った/.test(q))set('done',true);
-  const handler=onSubmit;onSubmit=f=>{if(JSON.stringify(data[key].find(x=>x.id===r.id))!==snapshot){toast('内容が変わりました。もう一度確認してください。');closeModal();return;}handler?.(f);};return '編集画面を開きました。変更内容を確認し、保存してください。';
- }
- // New record: infer a draft only; all fields remain editable and require explicit save.
- let title=quotes[0]||q.replace(/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?|\d{1,2}月\d{1,2}日|今日|明日|明後日|昨日|本日/g,'').replace(/(?:午前|午後)?(?:\d{1,2}:\d{2}|\d{1,2}時(?:\d{1,2}分)?)(?:から|まで|〜|～|に)?/g,'').replace(/(?:買い物リスト|欲しいものリスト|時間割|予定|課題|メモ)(?:に|を|として|の)?/g,'').replace(/(?:追加|登録|記録)(?:して|する|しといて|ください)?|入れ(?:て|といて)|メモして|[？?。！!]/g,'').replace(/^[のにを、\s]+|[のにを、\s]+$/g,'').trim();
- if(key==='tasks'){editTask();set('title',title);if(ctx.explicit)set('due',d);if(timeMatches.length)set('time',timeMatches[0]);}
- else if(key==='events'||key==='shifts'){seriesEditor(key==='shifts'?'shift':'event',undefined,d);if(key==='events')set('title',title);set('start',timeMatches[0]||'');set('end',timeMatches[1]||'');}
- else if(key==='shopping'||key==='wishes'){addList(key);set('title',title);}
- else if(key==='notes'){editNote();set('title',quotes[1]?quotes[0]:'');set('body',quotes[1]||title);}
- else if(key==='classes'){const weekdays=['日','月','火','水','木','金','土'],wd=q.match(/([月火水木金])曜/),p=q.match(/([1-8])限/),day=wd?weekdays.indexOf(wd[1]):ctx.explicit?dt(d).getDay():0;if(!p||day<1||day>5||Number(p[1])>data.periods.length)return '授業は曜日と時限を指定してください（例：月曜日2限に「情報英語」を時間割に追加して）。';const period=Number(p[1])-1;if(data.classes.some(r=>r.term===data.termId&&r.day===day&&r.period===period))return 'その曜日・時限にはすでに授業があります。時間割を確認してください。';editClass(undefined,day,period);set('title',quotes[0]||title.replace(/[月火水木金]曜(?:日)?|[1-8]限/g,'').trim());}
- return '登録の下書きを確認画面に表示しました。内容を確認・修正して保存してください。まだ登録していません。';
+// Conversational CRUD: bounded deterministic parser; no model output is executed.
+const aiEdits=new Map(),aiLastEdit=new Map();
+const aiEditNames={events:'予定',shifts:'バイト',tasks:'課題',classes:'時間割',gym:'ジム記録',shopping:'買い物',wishes:'欲しいもの',notes:'メモ'};
+const aiSeriesKey=k=>k==='events'||k==='shifts';
+const aiDatedKey=k=>aiSeriesKey(k)||k==='gym'||k==='tasks';
+const aiEditKey=q=>/欲しいもの|ほしいもの|ウィッシュ/.test(q)?'wishes':/買い物|買うもの|買わな|買っと|買った|買い足/.test(q)?'shopping':/メモ/.test(q)?'notes':/ジム/.test(q)?'gym':/バイト|シフト|勤務/.test(q)?'shifts':/課題|宿題|レポート|提出/.test(q)?'tasks':/時間割|授業|[1-8]限/.test(q)?'classes':/予定|スケジュール|カレンダー/.test(q)?'events':'';
+// Convert Japanese number words only next to calendar/time units.
+function aiNumberText(q){const digit={'零':0,'〇':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};return q.replace(/(?:^|[^\d])(\d{1,2})\s*(?:から|[〜~～−–-])\s*(?=\d{1,2}時)/g,m=>m.replace(/(\d{1,2})(?=\s*(?:から|[〜~～−–-]))/,'$1時')).replace(/[零〇一二三四五六七八九十百]+(?=時間|週間|時|分|日後|日前|日|月|限)/g,v=>{let total=0,n=0;for(const c of v){if(c==='十'||c==='百'){total+=(n||1)*(c==='十'?10:100);n=0;}else n=n*10+digit[c];}return String(total+n);});}
+function aiNaturalDate(q,base=today()){
+ const masked=q.replace(/[「『“"]([^」』”"]+)[」』”"]/g,m=>' '.repeat(m.length)),found=[],y=dt(base).getFullYear();
+ const take=(re,resolve)=>{const m=masked.match(re);if(m){const d=resolve(m);found.push({date:dateOK(d)?d:'invalid',raw:q.slice(m.index,m.index+m[0].length),at:m.index});}};
+ take(/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?/,m=>{const a=m[0].match(/\d+/g);return `${a[0]}-${pad(a[1])}-${pad(a[2])}`;});
+ take(/(来年|今年|去年)?(?:の)?(\d{1,2})(?:月|\/)(\d{1,2})日?/,m=>`${y+(m[1]==='来年'?1:m[1]==='去年'?-1:0)}-${pad(m[2])}-${pad(m[3])}`);
+ take(/(今月|来月|先月)?(?:の)?(\d{1,2})日(?!間|後|前|目)/,m=>{const t=dt(base);t.setDate(1);t.setMonth(t.getMonth()+(m[1]==='来月'?1:m[1]==='先月'?-1:0));return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(m[2])}`;});
+ take(/(\d{1,3})(日|週間)(後|前)/,m=>aiShiftDay(base,Number(m[1])*(m[2]==='週間'?7:1)*(m[3]==='前'?-1:1)));
+ take(/一昨日|おととい|明々後日|しあさって|明後日|あさって|明日|あした|昨日|きのう|今日|きょう|本日/,m=>aiShiftDay(base,({'一昨日':-2,'おととい':-2,'明々後日':3,'しあさって':3,'明後日':2,'あさって':2,'明日':1,'あした':1,'昨日':-1,'きのう':-1})[m[0]]||0));
+ take(/(再来週|来週|今週|先週|次の|今度の|毎週)?(?:の)?([月火水木金土日])曜(?:日)?/,m=>{const n=days.indexOf(m[2]),w=dt(base).getDay(),mon=(w+6)%7;const offset=['今週','来週','再来週','先週'].includes(m[1])?-mon+(n+6)%7+({'今週':0,'来週':7,'再来週':14,'先週':-7})[m[1]]:((n-w+7)%7|| (m[1]==='次の'||m[1]==='今度の'?7:0));return aiShiftDay(base,offset);});
+ take(/クリスマス|元日|元旦|大晦日/,m=>{const md=m[0]==='クリスマス'?'12-25':m[0]==='大晦日'?'12-31':'01-01';return `${y+(y+'-'+md<base?1:0)}-${md}`;});
+ return found.sort((a,b)=>a.at-b.at||b.raw.length-a.raw.length)[0]||{date:'',raw:'',at:-1};
 }
+// Only contiguous date lists may share a single draft. Mixed events remain separate.
+function aiDateSequence(q){const first=aiNaturalDate(q);if(!dateOK(first.date))return null;let dates=[first.date],end=first.at+first.raw.length;for(let i=0;i<10;i++){const tail=q.slice(end),sep=tail.match(/^\s*(?:と|、|,|・|および|及び)\s*/);if(!sep)break;const next=aiNaturalDate(tail.slice(sep[0].length));if(next.at!==0||!dateOK(next.date))break;dates.push(next.date);end+=sep[0].length+next.raw.length;}if(dates.length<2||dates.length>10||aiNaturalDate(q.slice(end)).date)return null;return {dates:[...new Set(dates)].sort(),start:first.at,end};}
+function aiNaturalTimes(q,previous=''){
+ const matches=[];let period='';const masked=q.replace(/[「『“\"]([^」』”\"]+)[」』”\"]/g,m=>' '.repeat(m.length));const re=/(午前|午後|朝|夕方|夜|昼|深夜)?\s*(?:(\d{1,2}):(\d{2})|(\d{1,2})時(?!間)(?:(\d{1,2})分?|半)?|(?<=[〜~～])\s*(\d{1,2})(?!\d|日|月|限))/g;
+ for(const m of masked.matchAll(re)){let h=Number(m[2]??m[4]??m[6]),min=Number(m[3]??m[5]??(m[0].includes('半')?30:0));let p=m[1]||period;let ambiguous=false;const invalidPeriod=/午前|朝/.test(p)&&h>12;if(h===12&&/夜|深夜/.test(p))ambiguous=true;if(h<12&&h>0){if(/午後|夕方|夜|昼/.test(p))h+=12;else if(!p&&m[4]&&h<=11){if(previous&&timeOK(previous)&&Math.abs(aiMin(previous)-(h+12)*60-min)<Math.abs(aiMin(previous)-h*60-min))h+=12;else if(!previous)ambiguous=true;}}if(h===12&&/午前|深夜/.test(p))h=0;period=p;const time=`${pad(h)}:${pad(min)}`;matches.push({time,raw:m[0],at:m.index,ambiguous,valid:timeOK(time)&&!invalidPeriod});}
+ // A bare ending hour after a range separator, or a fully specified duration.
+ const dur=q.match(/(\d{1,2})時間(?:半|(?:(\d{1,2})分))?/);const minuteOnly=q.match(/(\d{1,3})分(?:間|だけ|程度|くらい|ぐらい|$)/);const mins=dur?Number(dur[1])*60+Number(dur[2]|| (dur[0].includes('半')?30:0)):minuteOnly?Number(minuteOnly[1]):0;
+ return {matches,mins};
+}
+const aiEditVerb=q=>/削除|消して|取り消|キャンセル(?:して|する)|なくなった|無くなった|中止になった/.test(q)?'delete':/変更|編集|修正|更新|遅らせ|早め|ずらし|ずらす|にして|に変え|買った|購入済|提出済|提出した|終わった|完了に/.test(q)?'edit':/追加|登録|記録|入れ(?:て|といて)|入れとく|入れてお|メモして|買わないと|買っと|買い足|欲しい(?:な|です|んだ|から|$)|ほしい(?:な|です|んだ|から|$)|行った|行きました|出さないと|提出しなきゃ/.test(q)?'add':'';
+function aiNaturalCommand(q,c){
+ const s=aiNumberText(q.normalize('NFKC').trim()),key=aiEditKey(s),op=aiEditVerb(s),d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id);
+ if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s)&&op)return true;
+ if(/(?:一覧|リスト)(?:を)?(?:見せて|教えて|確認|表示)|(?:を)?(?:表|一覧|箇条書き|リスト)にして|行った[？?]|買った[？?]|提出した[？?]/.test(s)&&!/(?:追加|登録|削除|変更)/.test(s))return false;
+ if(/[？?]$/.test(s)&&!/して[？?]$|入れといて[？?]$|くれる[？?]$/.test(s))return false;
+ if(/(?:方法|やり方|とは|意味|できる[？?]?|したいけど|してもいい|した方が|すべき|どうやって|教えて|してほしいか)/.test(s)&&!/(?:追加して|登録して|入れといて|削除して|変更して)/.test(s))return false;
+ if(op&&(key||last&&/さっき|先ほど|その|これ|前の/.test(s)||/追加|登録|削除|変更|消して|入れといて/.test(s)))return true;
+ if(op==='edit'&&last&&/遅らせ|早め|ずらし/.test(s))return true;
+ if(key==='gym'&&/行った|行きました/.test(s))return true;
+ if(d.date&&(t.matches.length||/夕方|昼頃|午前中|午後|終日|時間未定/.test(s))&&key!=='weather'&&!/[?？]|天気|予報|傘|気温|空き|空いて|何時|何が|何の|ある|ですか|だっけ|教えて|確認|予定は|バイトは|授業は/.test(s))return true;
+ if(d.date&&/友達と遊ぶ|友達と会う|歯医者|美容院|映画に行く|病院に行く|飲食店に行く|バイト(?:です|だよ)?$/.test(s)&&!/[?？]|のバイト$|のシフト$/.test(s))return true;
+ return aiMutation(s);
+}
+function aiCleanName(q){
+ let s=q;for(const m of aiNaturalTimes(s).matches.slice().reverse())s=s.slice(0,m.at)+s.slice(m.at+m.raw.length);
+ for(let i=0;i<4;i++){const d=aiNaturalDate(s);if(!d.raw)break;s=s.replace(d.raw,'');}
+ return s.replace(/\d{1,2}時間(?:半|\d{1,2}分)?|毎週|毎月|毎日|終日|時間(?:は)?未定|午前中|午後|夕方|昼頃|夜頃|昼に|朝に|夜に|から|まで|[〜~～]|(?:買い物|欲しいもの|ほしいもの)(?:リスト)?(?:に|の|へ)?|(?:予定|課題|宿題|時間割|授業|メモ)(?:として|に|の|を)?|[1-8]限|(?:追加|登録|記録|変更|編集|修正|削除)(?:して|する|しといて|してください)?|入れ(?:といて|ておいて|て|とく)|メモして|買わないと|買っといて|買った|提出しなきゃ|出さないと|提出済みにして|提出した|なくなった|無くなった|消して|取り消して|キャンセルして|[。！!？?]/g,'').replace(/^[\s、のにをはへ]+|[\s、のにをはへ]+$/g,'').trim();
+}
+function aiMakeDraft(q,c){
+ const s=aiNumberText(q.normalize('NFKC')),d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id),ref=!!last&&/さっき|先ほど|その予定|その課題|そのバイト|前の|さっきの|それ/.test(s),op=aiEditVerb(s)||'add',key=aiEditKey(s)||(ref?last.key:'events');
+ const p={key,op,fields:{},stage:'collect',targetDate:'',targetName:'',snapshot:'',id:'',occ:false,choices:[],issues:[],nonce:uid(),created:Date.now()};
+ if(d.date==='invalid')p.issues.push('日付が存在しません。正しい日付を入力してください。');
+ if(/毎月|毎日|隔週|第[一二三四五1-5]/.test(s))p.unsupportedRepeat=true;
+ if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s))return {error:'GDS・CalDAVは読み取り専用です。共有カレンダーは変更しません。'};
+ if(/全部|すべて|一括/.test(s)&&op!=='add')return {error:'一括変更・削除は誤操作防止のため行いません。対象を1件ずつ指定してください。'};
+ const quotes=aiQuote(s),seq=op==='add'&&!/毎週/.test(s)?aiDateSequence(s):null,clean=aiCleanName(seq?s.slice(0,seq.start)+s.slice(seq.end):s);
+ if(op==='add'){
+  if(aiDatedKey(key)&&dateOK(d.date))p.fields[key==='tasks'?'due':'date']=d.date;
+  if(key==='gym'&&!d.raw&&/行った|行きました/.test(s))p.fields.date=today();
+  if(key==='tasks'&&/期限(?:は)?未定|期限なし/.test(s))p.fields.noDue=true;
+  if(key==='shifts')p.fields.title='アルバイト';
+  else if(key==='notes'){p.fields.title=quotes.length>1?quotes[0]:'';const body=s.replace(/^メモ(?:に|を)?(?:追加して|登録して|して)?[：:、\s]*/, '').replace(/(?:って|を)?メモ(?:に)?(?:追加して|登録して|して)[。！!]*$/, '').trim();p.fields.body=quotes.length>1?quotes[1]:quotes[0]||(/^(これ|この内容|さっきの内容)$/.test(body)?c.messages.at(-2)?.text||'':body);if(/^(?:メモ|して|追加して)$/.test(p.fields.body))p.fields.body='';}
+  else if(['shopping','wishes'].includes(key)){p.fields.items=(quotes.length?quotes:(clean||'').split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
+  else if(key!=='gym')p.fields.title=quotes[0]||clean;
+  if(key==='classes'){const wd=s.match(/([月火水木金])曜/),per=s.match(/([1-8])限/);if(wd)p.fields.day=days.indexOf(wd[1]);if(per)p.fields.period=Number(per[1])-1;}
+  if(/毎週/.test(s)&&aiSeriesKey(key)){p.fields.repeat='weekly';p.fields.weekdays=[...s.matchAll(/([月火水木金土日])曜/g)].map(m=>days.indexOf(m[1]));const tail=d.raw?s.slice(d.at+d.raw.length):s,until=aiNaturalDate(tail);if(dateOK(until.date)&&/まで/.test(tail.slice(until.at+until.raw.length)))p.fields.until=until.date;}
+  aiApplyTimes(p,s,t);if(seq&&['events','shifts','gym'].includes(key)){p.fields.dates=seq.dates;p.fields.date=seq.dates[0];}const other=d.raw?aiNaturalDate(s.replace(d.raw,'')):null;if(other?.date&&!p.fields.repeat&&!p.fields.dates&&aiDatedKey(key)){p.issues.push('日付が複数あります。今回は1日分の下書きにしています。登録する日を1つ指定してください。');p.awaitSingleDate=true;}return p;
+ }
+ p.targetDate=dateOK(d.date)?d.date:'';
+ if(op==='delete'&&t.matches.length===1&&t.matches[0].valid&&!t.matches[0].ambiguous)p.targetTime=t.matches[0].time;
+ if(ref){p.key=last.key;p.targetDate=last.date||p.targetDate;p.targetName=last.title||'';p.preferredId=last.id||'';}
+ else p.targetName=quotes[0]||clean.replace(/(?:を)?(?:\d+分|\d+時間)?(?:遅らせて|早めて|ずらして|にして|に変えて|終わった|完了にして).*$/,'').replace(/(?:の)?(?:バイト|シフト|ジム)(?:の)?$/,'').trim();
+ // Separate source date and destination only when explicitly phrased as a change.
+ if(op==='edit'&&!ref&&!quotes.length){const m=s.match(/^(.+?)を(.+?)(?:に|へ)(?:変更|変え|して|移動|ずら)/);if(m){p.targetName=aiCleanName(m[1]).replace(/(?:の)?(?:バイト|シフト|ジム)(?:の)?$/,'').trim();if(!aiNaturalDate(m[2]).date&&!aiNaturalTimes(m[2]).matches.length&&!/提出済|購入済|完了|未着手|作業中/.test(m[2])&&key!=='shifts'&&key!=='gym')p.fields.title=m[2].trim();}}
+ const dest=s.match(/(?:を|から)\s*((?:\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?|\d{1,2}月\d{1,2}日|明後日|明日|今日|来週の?[月火水木金土日]曜(?:日)?))\s*(?:に|へ)(?:変更|移動|して|変え|ずら)/);
+ if(dest){const dd=aiNaturalDate(dest[1]);if(dateOK(dd.date)){p.fields[key==='tasks'?'due':'date']=dd.date;if(d.raw===dd.raw&&!ref)p.targetDate='';}}
+ if(quotes[1])p.fields[key==='notes'&&/本文/.test(s)?'body':'title']=quotes[1];
+ if(/買った|購入済|完了に/.test(s)&&['shopping','wishes'].includes(key))p.fields.done=true;
+ if(/提出済|提出した|終わった/.test(s)&&key==='tasks')p.fields.status='done';
+ const rel=s.match(/(\d{1,3})(時間|分)(半)?\s*(早め|遅らせ|ずら)/);if(rel)p.delta=(Number(rel[1])*(rel[2]==='時間'?60:1)+(rel[3]?30:0))*(rel[4]==='早め'?-1:1);
+ if(!rel&&op==='edit')aiApplyTimes(p,s,t);return p;
+}
+function aiApplyTimes(p,q,t=aiNaturalTimes(q,p.fields.start||'')){
+ if(!aiSeriesKey(p.key)&&p.key!=='tasks')return;
+ if(t.matches.some(m=>!m.valid)){p.timeQuestion=q;p.timeInvalid=true;p.issues.push('時刻が正しくありません。24時間表記で教えてください。');return;}
+ if(/終日|時間(?:は)?未定|時間なし/.test(q)&&p.key==='events'){p.fields.allDay=/終日/.test(q);p.fields.start='';p.fields.end='';p.fields.noTime=true;delete p.timeQuestion;delete p.timeInvalid;return;}
+ if(!t.matches.length)return;
+ delete p.timeQuestion;delete p.timeInvalid;
+ const a=t.matches[0],b=t.matches[1];if(t.matches.length>2){p.issues.push('時刻が複数あります。開始・終了の2つを指定してください。');return;}
+ // Explicit 午前/午後, or infer same half-day for a correction only from an existing draft.
+ if(t.matches.some(m=>m.ambiguous)){p.timeQuestion=q;p.issues.push('午前・午後のどちらですか？ 例：午後5時から夜9時、17:00〜21:00。');return;}
+ if(p.key==='tasks'){p.fields.time=a.time;return;}
+ p.fields.noTime=false;p.fields.allDay=false;
+ if(b){p.fields.start=a.time;p.fields.end=b.time;}
+ else if(/終了|まで|終わり/.test(q)&&!/開始|から/.test(q))p.fields.end=a.time;
+ else if(p.awaiting==='end'&&!/から|開始/.test(q))p.fields.end=a.time;
+ else {p.fields.start=a.time;if(t.mins>0&&t.mins<1440)p.fields.end=aiHM((aiMin(a.time)+t.mins)%1440);}
+}
+function aiEditCandidates(p){
+ if(p.key==='gym')return [];
+ const k=p.key,term=aiNorm(p.targetName),rows=[];
+ for(const r of data[k]||[]){if(k==='classes'&&r.term!==data.termId)continue;if(p.preferredId&&r.id!==p.preferredId)continue;
+  if(aiSeriesKey(k)){if(p.targetDate){const a=occurrence(r,p.targetDate);if(a)rows.push({r,a,date:p.targetDate});}else rows.push({r,a:r,date:r.date});}
+  else if(k==='tasks'&&p.targetDate&&r.due!==p.targetDate)continue;else rows.push({r,a:r,date:r.due||''});
+ }
+ if(p.targetTime&&aiSeriesKey(k)){const match=rows.filter(x=>x.a.start===p.targetTime);rows.length=0;rows.push(...match);}
+ if(term){const eq=rows.filter(x=>aiNorm(x.a.title)===term);return eq.length?eq:rows.filter(x=>aiNorm(x.a.title).includes(term));}
+ return p.targetDate||p.preferredId?rows:[];
+}
+function aiPickEdit(p,x){p.id=x.r.id;p.snapshot=JSON.stringify(x.r);p.original={...x.a};p.targetDate=x.date||p.targetDate;p.occ=aiSeriesKey(p.key)&&x.r.repeat==='weekly';p.choices=[];p.stage='collect';if(p.delta!==undefined){const a=x.a;if(!timeOK(a.start)||!timeOK(a.end)){p.issues.push('元の開始・終了時刻が不明です。新しい時刻を指定してください。');}else{const start=aiMin(a.start)+p.delta,end=aiMin(a.end)+p.delta;if(start<0||start>=1440||end<0||end>=1440||a.end<a.start){p.issues.push('日付をまたぐ変更は、新しい日付と時刻を指定してください。');}else Object.assign(p.fields,{start:aiHM(start),end:aiHM(end)});}delete p.delta;}}
+function aiEditPrompt(p,c){
+ const k=p.key,f=p.fields,label=aiEditNames[k];p.stage='collect';p.awaiting='';
+ if(p.issues.length){p.awaiting='clarify';return p.issues.shift();}
+ if(p.awaitSingleDate){p.awaiting='singleDate';return '登録する日を1つ指定してください。';}
+ if(p.timeQuestion){p.awaiting='clarify';return p.timeInvalid?'正しい時刻を教えてください（例：17:00）。':'午前・午後を指定するか、24時間表記で教えてください。';}
+ if(p.unsupportedRepeat){p.awaiting='repeat';return '現在は毎週の繰り返しに対応しています。毎日なら「毎週 月曜 火曜 水曜 木曜 金曜 土曜 日曜」、毎月・隔週なら個別の日付で登録してください。今回は「1回だけ」または「毎週○曜」と返信してください。';}
+ if(p.op!=='add'&&k==='gym'){if(!p.targetDate){p.awaiting='targetDate';return 'どの日のジム記録ですか？';}if(!data.gym.includes(p.targetDate)){p.awaiting='targetDate';return 'その日の記録はありません。別の日付を指定するか、キャンセルしてください。';}if(p.op==='edit'&&!dateOK(f.date)){p.awaiting='newDate';return 'どの日付に移しますか？';}}
+ else if(p.op!=='add'&&!p.id){
+  if(!p.targetName&&!p.targetDate&&!p.preferredId){p.awaiting='target';return `どの${label}ですか？ 名前や日付を教えてください。`;}
+  const rows=aiEditCandidates(p);if(!rows.length){if(k==='events'&&p.targetDate&&p.targetName){const g=syncExternal(p.targetDate).filter(a=>aiNorm(a.title)===aiNorm(p.targetName));if(g.length===1){aiEdits.delete(c.id);syncEditExternal(g[0].id);return 'Googleの予定を開きました。編集・削除は確認画面から行ってください。';}}p.awaiting='target';return `一致する${label}がありません。名前または日付を教えてください。`;}if(rows.length>1){p.stage='choose';p.choices=rows.slice(0,10).map(x=>({...x,snapshot:JSON.stringify(x.r)}));return `候補が${rows.length}件あります。番号で選択してください。\n${p.choices.map((x,i)=>`${i+1}. ${x.a.title||'無題'} ${x.date||''} ${x.a.start||''}`).join('\n')}${rows.length>10?'\n先頭10件です。絞り込みもできます。':''}`;}
+  const x=rows[0];if(aiSeriesKey(k)&&x.r.repeat==='weekly'&&!p.targetDate){p.awaiting='targetDate';p.targetName=x.r.title;return '繰り返し予定です。変更・削除する日を指定してください（全体の編集は管理画面で行えます）。';}aiPickEdit(p,x);if(p.issues.length)return aiEditPrompt(p,c);
+ }
+ if(p.op==='add'){
+  if(['events','shifts','gym'].includes(k)&&!dateOK(f.date)){p.awaiting='date';return '何日の予定・記録ですか？（明日、来週の月曜など）';}
+  if(['events','tasks','classes'].includes(k)&&!f.title){p.awaiting='title';return `${label}の名前を教えてください。`;}
+  if(k==='tasks'&&!dateOK(f.due)&&!f.noDue){p.awaiting='due';return '提出期限はいつですか？ 未定なら「期限未定」と答えてください。';}
+  if(k==='notes'&&!f.body&&!f.title){p.awaiting='body';return 'どんな内容をメモしますか？';}
+  if(['shopping','wishes'].includes(k)&&!f.items?.length){p.awaiting='items';return '何を追加しますか？ 複数なら「牛乳、卵、パン」のように入力できます。';}
+  if(k==='classes'&&!(f.day>=1&&f.day<=5)){p.awaiting='weekday';return '何曜日の授業ですか？';}
+  if(k==='classes'&&!(Number.isInteger(f.period)&&f.period>=0&&f.period<data.periods.length)){p.awaiting='period';return `何限ですか？（1〜${data.periods.length}限）`;}
+  if(k==='classes'&&data.classes.some(r=>r.term===data.termId&&r.day===f.day&&r.period===f.period)){p.awaiting='period';return 'その曜日・時限には既に授業があります。別の時限・曜日を指定してください。';}
+  if(aiSeriesKey(k)&&!f.noTime&&!timeOK(f.start)){p.awaiting='start';return k==='shifts'?'何時から何時までのバイトですか？':'何時からの予定ですか？ 終日・時間未定でも登録できます。';}
+  if(aiSeriesKey(k)&&!f.noTime&&!timeOK(f.end)&&!f.noEnd){p.awaiting='end';return '終了時刻は何時ですか？'+(k==='events'?' 未定なら「終了未定」と答えてください。':'');}
+  if(aiSeriesKey(k)&&f.repeat==='weekly'&&f.until&&f.until<f.date){p.awaiting='until';return '繰り返し終了日は開始日以降にしてください。終了日を教えてください。';}
+  if(aiSeriesKey(k)&&f.repeat==='weekly'&&f.weekdays?.length&&!f.weekdays.includes(dt(f.date).getDay())){const first=Array.from({length:7},(_,i)=>aiShiftDay(f.date,i)).find(d=>f.weekdays.includes(dt(d).getDay()));if(first)f.date=first;}
+  if(k==='gym'){if(f.dates){f.dates=f.dates.filter(d=>!data.gym.includes(d));if(!f.dates.length){aiEdits.delete(c.id);return '指定日は既に記録されています。';}f.date=f.dates[0];}else if(data.gym.includes(f.date)){aiEdits.delete(c.id);return 'その日は既にジムの記録があります。追加は行いません。';}}
+ }
+ if(p.op==='edit'&&k!=='gym'&&!Object.keys(f).some(x=>!['noTime','noEnd','noDue'].includes(x))){p.awaiting='change';return '何を変更しますか？ 新しい名前・日付・時刻などを教えてください。';}
+ if(p.op==='edit'&&p.occ&&f.date&&f.date!==p.targetDate){p.awaiting='change';delete f.date;return '繰り返し予定の日付移動は管理画面で行ってください。この日だけの時刻・名前変更は可能です。';}
+ const a={...p.original,...f};if(aiSeriesKey(k)&&p.op!=='delete'&&(a.start&&a.start===a.end||k==='shifts'&&(!timeOK(a.start)||!timeOK(a.end)))){p.awaiting='end';return '開始・終了時刻を確認してください。同じ時刻にはできません。';}
+ if(k==='tasks'&&p.op!=='delete'&&a.time&&!a.due){p.awaiting='due';return '時刻を設定するには提出日も必要です。';}
+ if(k==='gym'&&p.op==='edit'&&data.gym.includes(f.date)){p.awaiting='newDate';return '移動先の日付には既に記録があります。別の日を指定してください。';}
+ p.stage='confirm';p.nonce=uid();return aiEditSummary(p)+'\nまだ保存していません。下の確認ボタンで実行できます。内容を変える場合はそのまま話しかけてください。';
+}
+function aiEditSummary(p){const f=p.fields,a={...p.original,...f},k=p.key,op=p.op==='add'?'登録':p.op==='delete'?'削除':'変更';let lines=[`${aiEditNames[k]}の${op}内容`];if(p.op==='delete'){lines.push(p.original?.title||p.targetName||aiEditNames[k]);if(p.targetDate)lines.push(p.targetDate+(p.occ?' のみ':''));if(p.original?.start)lines.push(p.original.start+(p.original.end?'〜'+p.original.end:''));if(p.original?.due)lines.push('期限：'+p.original.due);if(k==='classes'&&p.original)lines.push(days[p.original.day]+'曜日 '+(p.original.period+1)+'限');return lines.join('\n');}
+ if(k==='gym')lines.push(p.op==='edit'?`${p.targetDate} → ${f.date}`:f.dates?.join('、')||f.date);else if(['shopping','wishes'].includes(k)&&p.op==='add')lines.push(...f.items.map(x=>'・'+x));else if(k==='notes')lines.push(a.title||'（タイトルなし）',a.body||'');else{lines.push(a.title||aiEditNames[k]);if(k==='tasks')lines.push('期限：'+(a.due||'未定')+(a.time?' '+a.time:''));if(k==='classes')lines.push(days[a.day]+'曜日 '+(a.period+1)+'限');if(aiSeriesKey(k)){const date=a.date&&p.occ?p.targetDate:a.date;lines.push(p.op==='add'&&f.dates?f.dates.join('、'):date||p.targetDate,a.allDay?'終日':a.start?(a.start+(a.end?'〜'+a.end+(a.end<a.start?'（翌日）':''):'（終了未定）')):'時間未定');if(a.repeat==='weekly'&&p.op==='add')lines.push('毎週 '+(a.weekdays?.length?a.weekdays:[dt(a.date).getDay()]).map(i=>days[i]+'曜').join('・')+(a.until?' まで '+a.until:'（終了日未設定）'));if(p.occ)lines.push('この日だけ変更');if(a.start&&a.end&&a.end>a.start){for(const day of f.dates||[date]){const overlaps=aiBusy(day).busy.filter(x=>x.a.id!==p.id&&x.s<aiMin(a.end)&&x.t>aiMin(a.start));if(overlaps.length)lines.push('重複の可能性：'+(f.dates?day+' ':'')+overlaps.map(x=>x.a.title).slice(0,5).join('、'));}}}if(a.status==='done')lines.push('提出済み');if(a.done!==undefined)lines.push(a.done?'購入済み・完了':'未購入・未完了');}
+ if(p.op==='edit'&&p.original){const before=p.original;lines.push('変更前：'+[before.title,before.date||before.due,before.start&&before.start+'〜'+(before.end||''),before.time].filter(Boolean).join(' '));}return lines.join('\n');}
+function aiEditContinue(p,q,c){
+ const s=aiNumberText(q.normalize('NFKC').trim());if(/^(?:キャンセル(?:して)?|やめ(?:る|て|とく)|中止|取り消し|なしで|やっぱりやめた|いいえ)[。！!]*$/.test(s)){aiEdits.delete(c.id);return '操作をキャンセルしました。データは変更していません。';}
+ if(/^(?:はい|OK|ok|了解|登録(?:して|する)?|保存(?:して|する)?|確定(?:して)?|実行(?:して)?|それで|お願い(?:します)?)[。！!]*$/.test(s)){return p.stage==='confirm'?'確認ボタンを押すと保存されます。まだデータは変更していません。':aiEditPrompt(p,c);}
+ if(p.stage==='choose'){const n=s.match(/^(\d{1,2})(?:番(?:目)?|で|にして)?[。！!]*$/);if(n){const x=p.choices[Number(n[1])-1];if(x&&JSON.stringify(data[p.key].find(r=>r.id===x.r.id))!==x.snapshot){p.stage='collect';p.awaiting='target';return '候補の内容が変わりました。もう一度対象を指定してください。';}if(!x)return '表示された候補の番号を選んでください。';if(aiSeriesKey(p.key)&&x.r.repeat==='weekly'&&!p.targetDate){p.targetName=x.r.title;p.preferredId=x.r.id;p.stage='collect';p.awaiting='targetDate';return '繰り返し予定です。どの日の予定ですか？';}aiPickEdit(p,x);return aiEditPrompt(p,c);}}
+ const a=p.awaiting,f=p.fields,d=aiNaturalDate(s),quotes=aiQuote(s);const beforeFields=JSON.stringify(f);
+ const incomingKey=aiEditKey(s),incomingOp=aiEditVerb(s);if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s)&&incomingOp)return 'GDS・CalDAVは読み取り専用です。未保存の下書きはそのままです。';
+ if(incomingKey&&incomingKey!==p.key&&incomingOp&&/(?:追加|登録|削除|入れといて|消して|変更して)/.test(s))return '別の操作が指定されました。今の下書きを保存またはキャンセルしてから、新しい操作を指示してください。';let t=aiNaturalTimes(s,f.start||p.original?.start||'');
+ if(p.timeQuestion&&!p.timeInvalid&&/^(?:午前|午後|夕方|夜|朝)(?:です|だよ|で)?[。！!]*$/.test(s)){const part=s.match(/午前|午後|夕方|夜|朝/)[0],original=p.timeQuestion;aiApplyTimes(p,original,aiNaturalTimes(part+original));return aiEditPrompt(p,c);}
+ if(/[？?]$|(?:教えて|見せて|確認したい)$/.test(s)&&!/(?:変更|追加|削除|登録|入れといて)/.test(s)){return 'いま未保存の下書きがあります。内容を変更するか、確認・キャンセルをしてください。別の質問をする場合は「キャンセル」で下書きを閉じられます。';}
+ if(d.date==='invalid'){p.stage='collect';p.awaiting='clarify';return '存在しない日付です。正しい日付を教えてください。';}
+ if(p.awaitSingleDate){if(!d.date||aiNaturalDate(s.replace(d.raw,'')).date)return '日付を1つ教えてください。';p.awaitSingleDate=false;f[p.key==='tasks'?'due':'date']=d.date;}
+ if(/毎月|毎日|隔週/.test(s)){p.unsupportedRepeat=true;return aiEditPrompt(p,c);}
+ if(a==='repeat'){if(/1回|一回|今回だけ/.test(s)){p.unsupportedRepeat=false;f.repeat='once';}else if(/毎週/.test(s)){p.unsupportedRepeat=false;f.repeat='weekly';}else return '「1回だけ」または「毎週○曜」と指定してください。';}
+ if(p.stage==='choose'||a==='target'||a==='targetDate'){
+  if(d.date)p.targetDate=d.date;
+  if(a!=='targetDate'){let name=quotes[0]||aiCleanName(s);if(name&& !/^(?:バイト|シフト|ジム|それ|その日|予定|課題)$/.test(name))p.targetName=name;p.preferredId='';}
+  return aiEditPrompt(p,c);
+ }
+ if(p.op==='delete'&&p.stage==='confirm'&&/削除じゃなく|削除しない|消さず|変更にして/.test(s)){p.op='edit';p.fields={};p.stage='collect';p.awaiting='change';return '削除はしません。何を変更しますか？';}
+ if(p.op==='delete'&&p.stage==='confirm'&&d.date){p.targetDate=d.date;p.targetTime='';p.preferredId='';p.id='';p.snapshot='';p.original=null;p.occ=false;p.stage='collect';return aiEditPrompt(p,c);}
+ if(p.stage==='confirm'&&/対象を変え|別の候補|違う方|違う予定/.test(s)){p.id='';p.snapshot='';p.original=null;p.preferredId='';p.targetTime='';p.targetName='';p.targetDate='';p.stage='collect';p.awaiting='target';return '変更する対象を改めて教えてください。';}
+ if(a==='newDate'){if(!dateOK(d.date))return '移動先の日付を指定してください。';f.date=d.date;return aiEditPrompt(p,c);}
+ if(/^(?:別の質問|新しい操作|別件)[：:、\s]/.test(s)){aiEdits.delete(c.id);return '前の操作はキャンセルしました。新しい質問を入力してください。';}
+ if(a==='until'){if(!dateOK(d.date)||d.date<f.date)return '開始日以降の終了日を教えてください。';f.until=d.date;return aiEditPrompt(p,c);}
+ if(d.date&&aiDatedKey(p.key)){const seq=p.op==='add'?aiDateSequence(s):null;if(!seq&&aiNaturalDate(s.replace(d.raw,'')).date){p.stage='collect';p.awaitSingleDate=true;p.awaiting='singleDate';return '日付が複数あります。1日ずつ、または同じ予定なら日付を「明日と明後日」のように指定してください。';}if(seq&&['events','shifts','gym'].includes(p.key)){f.dates=seq.dates;f.date=seq.dates[0];}else{delete f.dates;f[p.key==='tasks'?'due':'date']=d.date;}if(p.key==='tasks')f.noDue=false;}
+ if(/期限(?:は)?未定|期限なし/.test(s)&&p.key==='tasks'){f.due='';f.time='';f.noDue=true;}
+ if(p.key==='classes'){const wd=s.match(/([月火水木金])(?:曜(?:日)?)?/),per=s.match(/([1-8])限/);if(wd&&(a==='weekday'||/曜/.test(s)))f.day=days.indexOf(wd[1]);if(per)f.period=Number(per[1])-1;}
+ if(/毎週/.test(s)&&aiSeriesKey(p.key)){f.repeat='weekly';f.weekdays=[...s.matchAll(/([月火水木金土日])曜/g)].map(m=>days.indexOf(m[1]));}
+ if(/1回だけ|一回だけ|今回だけ/.test(s)&&p.op==='add')f.repeat='once';
+ if(a==='title'){const title=quotes[0]||(!d.date&&!t.matches.length&&!incomingOp?s:aiCleanName(s));if(title)f.title=title;}
+ else if(a==='body'){f.body=quotes[0]||s;}
+ else if(a==='items'){f.items=(quotes.length?quotes:s.split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
+ else if(p.key==='notes'&&/本文/.test(s))f.body=quotes[0]||s.replace(/^本文(?:を|は|：|:)?/,'').replace(/に(?:変更して|して)$/,'');
+ else if(/名前|タイトル|予定名|課題名|科目名|項目名/.test(s)&&p.key!=='gym'&&p.key!=='shifts'){const name=quotes[0]||s.replace(/^.*?(?:名前|タイトル|予定名|課題名|科目名|項目名)(?:を|は|：|:)?/,'').replace(/(?:に|へ)(?:変更して|変えて|して)?[。！!]*$/,'').trim();if(name)f.title=name;}
+ else if(quotes.length&&p.op==='edit'&&p.key!=='shifts')f.title=quotes[0];
+ else if(a==='change'&&p.key!=='gym'&&p.key!=='shifts'&&!d.date&&!t.matches.length&&!/提出|購入|終わった|未着手|作業中|遅らせ|早め|ずら|未定/.test(s)){const m=s.match(/^(.+?)(?:に|へ)(?:変更して|変更|変えて|して)[。！!]*$/);if(m)f.title=m[1].trim();}
+ if(['shopping','wishes'].includes(p.key)&&p.op==='add'&&/も追加|も入れ/.test(s)){const x=(quotes.length?quotes:aiCleanName(s).replace(/も$/,'').split(/、|,|と/)).map(x=>x.trim()).filter(Boolean);f.items=[...new Set([...(f.items||[]),...x])].slice(0,20);}
+ if(/提出済|提出した|終わった/.test(s)&&p.key==='tasks')f.status='done';if(/未提出|未着手/.test(s)&&p.key==='tasks')f.status='todo';if(/作業中/.test(s)&&p.key==='tasks')f.status='doing';
+ if(/買った|購入済|完了に/.test(s)&&['shopping','wishes'].includes(p.key))f.done=true;if(/未購入|未完了/.test(s)&&['shopping','wishes'].includes(p.key))f.done=false;
+ if(t.mins>0&&t.mins<1440&&!t.matches.length&&aiSeriesKey(p.key)&&timeOK(f.start)&&!/遅らせ|早め|ずら/.test(s)){f.end=aiHM((aiMin(f.start)+t.mins)%1440);f.noEnd=false;}
+ if(/終了(?:時刻)?(?:は)?未定/.test(s)&&p.key==='events'){f.end='';f.noEnd=true;}else if(t.matches.length||/終日|時間(?:は)?未定|時間なし/.test(s)){// A correction to a known start uses the existing half-day, not an arbitrary default.
+  if(a==='end'&&!f.start&&p.original?.start)f.start=p.original.start;
+  aiApplyTimes(p,s,t);
+ }
+ const rel=s.match(/(\d{1,3})(時間|分)(半)?\s*(早め|遅らせ|ずら)/);if(rel&&aiSeriesKey(p.key)){const current={...p.original,...f},delta=(Number(rel[1])*(rel[2]==='時間'?60:1)+(rel[3]?30:0))*(rel[4]==='早め'?-1:1);if(timeOK(current.start)&&timeOK(current.end)&&current.end>current.start){const st=aiMin(current.start)+delta,en=aiMin(current.end)+delta;if(st>=0&&en<1440)Object.assign(f,{start:aiHM(st),end:aiHM(en)});else return '日付をまたぐ変更は新しい日付と時刻を指定してください。';}else return '元の開始・終了時刻が分かりません。新しい時刻を指定してください。';}
+ if(p.stage==='confirm'&&JSON.stringify(f)===beforeFields)return '下書きは変更していません。日付・時刻・名前など、変更する内容を教えてください。不要ならキャンセルできます。';
+ return aiEditPrompt(p,c);
+}
+function aiEditHandle(q,c){
+ if(loadError)return '保存データを読み込めないため操作できません。';
+ const existing=aiEdits.get(c.id);if(existing){if(Date.now()-existing.created>30*60*1000){aiEdits.delete(c.id);return '下書きの有効時間が過ぎました。もう一度指示してください。';}return aiEditContinue(existing,q,c);}
+ const p=aiMakeDraft(q,c);if(p.error)return p.error;aiEdits.set(c.id,p);return aiEditPrompt(p,c);
+}
+function aiEditCommit(p,c){
+ const k=p.key,f=p.fields,a={...p.original,...f};if(p.stage!=='confirm'||loadError)return false;
+ if(p.op!=='add'&&k!=='gym'&&JSON.stringify(data[k].find(r=>r.id===p.id))!==p.snapshot)throw Error('stale');
+ if(k==='gym'){if(p.op!=='add'&&!data.gym.includes(p.targetDate)||p.op!=='delete'&&(f.dates||[f.date]).some(d=>data.gym.includes(d)))throw Error('stale');}
+ if(k==='classes'&&p.op!=='delete'&&data.classes.some(r=>r.id!==p.id&&r.term===data.termId&&r.day===a.day&&r.period===a.period))throw Error('stale');
+ const id=p.id||uid();const safeText=(v,n)=>String(v||'').trim().slice(0,n);
+ const ok=commit(d=>{
+  if(k==='gym'){if(p.op!=='add')d.gym=d.gym.filter(x=>x!==p.targetDate);if(p.op!=='delete')d.gym.push(...(f.dates||[f.date]));return;}
+  if(p.op==='delete'){if(p.occ)d[k].find(r=>r.id===id).exceptions[p.targetDate]=null;else d[k]=d[k].filter(r=>r.id!==id);return;}
+  if(['shopping','wishes'].includes(k)&&p.op==='add'){for(const title of f.items){if(!d[k].some(r=>!r.done&&aiNorm(r.title)===aiNorm(title)))d[k].push({id:uid(),title:safeText(title,300),done:false});}return;}
+  let item;
+  if(aiSeriesKey(k)){const base=d[k].find(r=>r.id===id),date=p.occ?p.targetDate:a.date;item={id,title:k==='shifts'?'アルバイト':safeText(a.title,200),date,start:a.allDay?'':a.start||'',end:a.allDay?'':a.end||'',allDay:k==='events'&&!!a.allDay,repeat:a.repeat==='weekly'?'weekly':'once',weekdays:a.repeat==='weekly'&&a.weekdays?.length?[...new Set(a.weekdays)]:[dt(date).getDay()],until:a.repeat==='weekly'&&dateOK(a.until)&&a.until>=date?a.until:'',memo:a.memo||'',exceptions:base?.exceptions||{}};
+   if(!dateOK(date)||!item.title||item.start&&!timeOK(item.start)||item.end&&!timeOK(item.end)||item.end&&!item.start||item.start&&item.start===item.end||k==='shifts'&&(!item.start||!item.end))throw Error('invalid');
+   if(p.occ){base.exceptions[p.targetDate]={title:item.title,start:item.start,end:item.end,allDay:item.allDay,memo:item.memo};return;}
+  }else if(k==='tasks'){item={id,title:safeText(a.title,300),subject:a.subject||'',due:a.due||'',time:a.time||'',status:a.status||'todo',color:color(a.color),memo:a.memo||''};if(!item.title||item.due&&!dateOK(item.due)||item.time&&(!item.due||!timeOK(item.time)))throw Error('invalid');}
+  else if(k==='classes'){item={id,term:a.term||d.termId,day:a.day,period:a.period,title:safeText(a.title,200),room:a.room||'',teacher:a.teacher||'',color:a.color||colors[1],memo:a.memo||'',skip:a.skip||[]};if(!item.title||item.day<1||item.day>5||!Number.isInteger(item.period)||item.period<0||item.period>=d.periods.length)throw Error('invalid');}
+  else if(k==='notes'){item={id,title:safeText(a.title,300),body:safeText(a.body,20000),pinned:!!a.pinned,updated:new Date().toISOString()};if(!item.title&&!item.body)throw Error('invalid');}
+  else{item={id,title:safeText(a.title,300),done:!!a.done};if(!item.title)throw Error('invalid');}
+  if(p.op==='add'&&aiSeriesKey(k)&&f.dates){if(f.dates.length>10||f.dates.some(v=>!dateOK(v))||item.repeat!=='once')throw Error('invalid');d[k].push(...f.dates.map(date=>({...item,id:uid(),date,weekdays:[dt(date).getDay()],exceptions:{}})));}else d[k]=p.op==='add'?[...d[k],item]:d[k].map(r=>r.id===id?item:r);
+ },'AIの操作を保存しました');
+ if(ok){if(p.op!=='delete'&&!f.dates&&!(['shopping','wishes'].includes(k)&&p.op==='add'))aiLastEdit.set(c.id,{key:k,id,title:a.title||'',date:k==='gym'?f.date:k==='tasks'?a.due:p.occ?p.targetDate:a.date});else aiLastEdit.delete(c.id);}return ok;
+}
+function aiEditAction(nonce,action){const c=aiCurrent(),p=aiEdits.get(c.id);if(!p||p.nonce!==nonce||aiPending.has(c.id)||modal.open)return;let reply;if(action==='cancel'){aiEdits.delete(c.id);reply='操作をキャンセルしました。データは変更していません。';}else if(action==='confirm'&&p.stage==='confirm'){if(Date.now()-p.created>30*60*1000){aiEdits.delete(c.id);reply='下書きの有効時間が過ぎました。もう一度指示してください。';}else try{if(aiEditCommit(p,c)){aiEdits.delete(c.id);reply='保存しました。同期対象の予定は既存の同期処理で反映されます。';}else reply='保存できませんでした。内容を確認してください。';}catch{aiEdits.delete(c.id);reply='対象が変わったか、入力内容に問題があります。安全のため実行しませんでした。もう一度指示してください。';}}else return;c.messages.push({role:'assistant',text:reply});c.messages=c.messages.slice(-60);aiSave();render();requestAnimationFrame(()=>$('#ai-end')?.scrollIntoView({block:'nearest'}));}
+function aiEditControls(c){const p=aiEdits.get(c.id);if(!p||aiPending.has(c.id))return '';return `<div class="ai-edit-controls"><div class="ai-edit-caption">${p.stage==='confirm'?'内容を確認して保存':'登録・変更の下書き（未保存）'}</div>${p.stage==='choose'?`<div class="ai-choice-list">${p.choices.map((x,i)=>btn(e((i+1)+'. '+(x.a.title||'無題')+' '+x.date+' '+(x.a.start||'')),'ai-prompt','secondary',`data-id="${i+1}"`)).join('')}</div>`:''}<div class="two">${btn('キャンセル','ai-edit-cancel','secondary',`data-id="${e(p.nonce)}"`)}${p.stage==='confirm'?btn(p.op==='delete'?'削除する':p.op==='edit'?'変更を保存':'登録する','ai-edit-confirm',p.op==='delete'?'danger':'primary',`data-id="${e(p.nonce)}"`):''}</div></div>`;}
 
 // Opt-in experimental conversation mode; the worker receives only explicitly typed chat turns.
 const aiLocal={status:'idle',progress:0,error:'',worker:null,job:null,serial:0};
@@ -722,7 +918,7 @@ async function aiLocalStart(){
  if(!confirm('会話モデルを読み込みます。初回は数百MBの通信が必要です。Wi-Fi環境をおすすめします。端末によっては動作しない場合があります。続けますか？'))return;
  aiLocal.status='loading';aiLocal.error='';aiLocal.progress=0;aiLocalRender();
  try{
-  const worker=new Worker('./ai-worker.js?v=1.4.3',{type:'module'});aiLocal.worker=worker;
+  const worker=new Worker('./ai-worker.js?v=1.4.5',{type:'module'});aiLocal.worker=worker;
   worker.onmessage=({data:m})=>{if(aiLocal.worker!==worker)return;if(m.type==='progress'){aiLocal.progress=Math.max(0,Math.min(100,Math.round((Number(m.progress)||0)*100)));const progress=$('#ai-load-progress');if(progress)progress.value=aiLocal.progress;const label=$('#ai-load-label');if(label)label.textContent=`モデル読み込み中 ${aiLocal.progress}%`;return;}const job=aiLocal.job;if(!job||job.id!==m.id)return;clearTimeout(job.timer);aiLocal.job=null;if(m.type==='done')job.resolve(m.text);else job.reject(Error(m.text||'モデルエラー'));};
   worker.onerror=()=>{if(aiLocal.worker===worker)aiLocalReset('モデルの読み込みまたは実行に失敗しました。WebGPUや通信状況を確認してください。');};
   await aiLocalCall('load',{},600000);if(aiLocal.worker!==worker)return;aiLocal.status='ready';aiLocalRender();
@@ -746,21 +942,27 @@ async function aiLocalReply(c,q){
  try{const text=String(await aiLocalCall('chat',{messages:aiChatMessages(c,q)})||'').trim();return text&&!aiSafety.test(text.normalize('NFKC'))?text.slice(0,1800):'この質問には試験版の会話AIで適切に回答できませんでした。';}catch{return '端末内AIの処理を完了できませんでした。予定・天気などの確認は引き続き使えます。';}
 }
 function aiLocalPanel(){
- const state=aiLocal.status;const info=state==='loading'?`<span id="ai-load-label" role="status">モデル読み込み中 ${aiLocal.progress}%</span><progress id="ai-load-progress" max="100" value="${aiLocal.progress}"></progress>`:state==='ready'?'<span>Qwen2.5 0.5B ・ 読み込み済み</span>':`<span>${e(aiLocal.error||'端末内で文章を生成する試験機能です。初回にモデルをダウンロードします。')}</span>`;
- return `<section class="ai-local-panel"><div class="ai-local-top"><strong>会話AI（試験版）</strong>${state==='loading'||state==='ready'?btn('停止','ai-local-stop','secondary'):btn('読み込む','ai-local-start','secondary')}</div>${info}<small>日常の雑談・勉強・文章相談向け。小型モデルのため誤答することがあります。高度な安全性は未検証です。登録や変更は「項目名」と日付・時刻を明示してください。</small></section>`;
+ const state=aiLocal.status;if(state==='loading')return `<div class="ai-load-strip" role="status"><div class="row between"><span id="ai-load-label">モデル読み込み中 ${aiLocal.progress}%</span>${btn('停止','ai-local-stop','text-btn')}</div><progress id="ai-load-progress" max="100" value="${aiLocal.progress}"></progress></div>`;
+ if(state==='error')return `<div class="ai-load-strip ai-load-error" role="status">${e(aiLocal.error)}</div>`;
+ return '';
 }
+function aiLocalSettings(){
+ const state=aiLocal.status;openModal('会話AI（試験版）',`<div class="stack"><p>Qwen2.5 0.5B・端末内生成AI</p><p class="muted">${state==='ready'?'読み込み済みです。':state==='loading'?'モデルを読み込み中です。':'初回はモデルをダウンロードします。再起動後は読み込み直しが必要な場合があります。'}</p><p class="muted">日常の雑談・勉強・文章相談向けの試験機能です。小型モデルのため誤答することがあり、安全性は十分に検証されていません。予定・認証情報・GDS・CalDAVは会話モデルに自動で渡しません。会話履歴は端末内保存です。</p>${state==='ready'||state==='loading'?btn('会話AIを停止','ai-local-stop','secondary wide'):btn('会話AIを読み込む','ai-local-start','primary wide')}</div>`);
+}
+function aiStatusButton(){const state=aiLocal.status;return btn(state==='ready'?'<span class="ai-ready-dot" aria-hidden="true"></span> AI 準備完了':state==='loading'?'読み込み中…':state==='error'?'再読み込み':'会話AIを読み込む',state==='ready'||state==='loading'?'ai-local-settings':'ai-local-start','ai-status-button',`aria-label="${state==='ready'?'会話AIの設定':state==='loading'?'会話AIの状態':'会話AIを読み込む'}"`);}
+function aiChatGPTLink(){return `<a class="icon-btn ai-gpt-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" aria-label="ChatGPTを開く（別画面）" title="ChatGPTを開く"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M5 7h18v12H12l-4 4v-4H5z" fill="none" stroke="var(--on-primary)" stroke-width="1.25" stroke-linejoin="round"/><text x="14" y="15.4" text-anchor="middle" font-size="7.2" font-weight="700" fill="var(--on-primary)">GPT</text></svg></a>`;}
 
 const aiPending=new Set();
 async function aiSend(q){
- q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id)||modal.open)return;const ctx=aiResolve(q,c),write=aiMutation(ctx.text),blocked=aiSafety.test(ctx.text),local=!ctx.topic&&!ctx.invalid&&!write&&!blocked;
+ q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id)||modal.open)return;const ctx=aiResolve(q,c),command=aiNaturalCommand(ctx.text,c),readDuringDraft=aiEdits.has(c.id)&&!!ctx.topic&&!command&&/(?:教えて|見せて|確認して|[？?])$/.test(ctx.text),write=(aiEdits.has(c.id)&&!readDuringDraft)||command,blocked=aiSafety.test(ctx.text),local=!ctx.topic&&!ctx.invalid&&!write&&!blocked;
  // Only explicitly entered general-chat turns can reach the local model, never life-management answers.
  const source=local&&aiLocal.status==='ready'?{source:'local-chat'}:{};if(!c.messages.length)c.title=q.slice(0,35);c.messages.push({role:'user',text:q,...source});aiDraft='';aiPending.add(c.id);aiSave();render();let reply;
- try{if(blocked){reply=aiSafeRedirect;c.context=null;}else if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else if(write){reply=aiMutate(ctx.text,ctx);c.context=null;}else if(ctx.topic){if(['weather','summary'].includes(ctx.topic)&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}const inherited=!aiIntent(ctx.text)&&ctx.query&&ctx.query!==ctx.text;reply=aiReply(inherited?ctx.query+' '+ctx.text:ctx.text,ctx);c.context=aiValidContext(ctx);}else{c.context=null;reply=await aiLocalReply(c,q);}}
+ try{if(blocked){reply=aiSafeRedirect;c.context=null;}else if(write){reply=aiEditHandle(ctx.text,c);c.context=null;}else if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else if(ctx.topic){if(['weather','summary'].includes(ctx.topic)&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}const inherited=!aiIntent(ctx.text)&&ctx.query&&ctx.query!==ctx.text;reply=aiReply(inherited?ctx.query+' '+ctx.text:ctx.text,ctx);if(readDuringDraft)reply+='\n（登録・変更の下書きは未保存のままです。）';c.context=aiValidContext(ctx);}else{c.context=null;reply=await aiLocalReply(c,q);}}
  catch(err){console.warn('My Life AI:',err?.name||'error');reply='情報を確認できませんでした。もう一度お試しください。';}finally{aiPending.delete(c.id);}if(!aiState.chats.includes(c))return;c.messages.push({role:'assistant',text:reply||'質問をもう少し具体的に入力してください。',...source});c.messages=c.messages.slice(-60);aiSave();if(UI.page==='ai'&&aiCurrent()===c){render();if(!modal.open)requestAnimationFrame(()=>$('#ai-end')?.scrollIntoView({block:'nearest'}));}}
 function aiNew(){const c=aiBlank();aiState.chats.unshift(c);aiState.chats=aiState.chats.slice(0,30);aiState.active=c.id;aiDraft='';aiSave();render();}
 function aiHistory(){openModal('会話履歴',`<p class="muted">この端末内に保存した会話です。</p>${aiState.chats.map(c=>`<div class="item-row"><button type="button" class="grow ai-history-title" data-act="ai-open" data-id="${e(c.id)}">${e(c.title)}${c.id===aiState.active?' ・ 使用中':''}</button>${ib('trash','ai-delete','会話を削除',`data-id="${e(c.id)}"`)}</div>`).join('')}`);}
 async function aiCopy(i){const m=aiCurrent().messages[Number(i)];if(!m||m.role!=='assistant')return;try{await navigator.clipboard.writeText(m.text);toast('回答をコピーしました');}catch{toast('コピーできませんでした。回答を長押しして選択してください。');}}
-function aiPage(){const c=aiCurrent();const suggestions=['今日のまとめ','明日の天気','今週の課題','今日の空き時間','やることリスト','今月のジム利用回数','来週の予定','予定の重複確認'];return `<div class="ai-screen"><header class="ai-head"><div>${ib('note','ai-history','会話履歴')}</div><div class="ai-title"><h1>My Life AI</h1><p class="muted">${aiLocal.status==='ready'?'端末内AI・自動切替':'生活管理・会話AI未読み込み'}</p></div>${ib('edit','ai-new','新しい会話')}</header><p class="ai-info">生活管理と自由会話を自動判定します。予定・天気は実データから回答し、登録・変更・削除は確認画面を開きます。</p>${aiLocalPanel()}<a class="ai-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">${icon('sparkles')}<span>ChatGPTを開く<small>別画面で会話・アプリのデータは送信しません</small></span>${icon('right')}</a>${c.messages.length?`<div class="ai-thread">${c.messages.map((m,i)=>`<article class="ai-bubble ${m.role==='user'?'ai-user':'ai-assistant'}"><div class="ai-text">${e(m.text)}</div>${m.role==='assistant'?`<button type="button" class="ai-copy" data-act="ai-copy" data-id="${i}">コピー</button>`:''}</article>`).join('')}${aiPending.has(c.id)?'<p class="muted" role="status">情報を確認中…</p>':''}<div id="ai-end"></div></div>`:`<div class="ai-welcome">${icon('sparkles')}<h2>今日は何をしますか？</h2><p class="muted">生活管理から日常の会話まで。<br>例：明日の15時から17時まで「勉強」を予定に追加して</p><div class="ai-suggestions">${suggestions.map((s,i)=>btn(icon(['calendar','sun','book','clock','note','cart','sun','calendar'][i])+' '+e(s),'ai-prompt','ai-suggestion',`data-id="${e(s)}"`)).join('')}</div></div>`}<form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="2" maxlength="1000" aria-label="質問" placeholder="予定・天気・日常の質問を入力">${e(aiDraft)}</textarea><button type="submit" class="ai-send" aria-label="送信" ${aiPending.has(c.id)?'disabled':''}>${icon('up')}</button></form><p class="muted ai-foot">会話履歴は端末内保存。予定・認証情報・GDS・CalDAVは会話モデルに自動で渡しません。</p></div>`;}
+function aiPage(){const c=aiCurrent();const suggestions=['今日のまとめ','明日の天気','今週の課題','今日の空き時間','やることリスト','今月のジム利用回数','来週の予定','予定の重複確認'];return `<div class="ai-screen"><header class="ai-head"><div class="ai-head-left">${ib('note','ai-history','会話履歴')}${aiChatGPTLink()}</div><div class="ai-title"><h1>My Life AI</h1>${aiStatusButton()}</div><div class="ai-head-right">${ib('edit','ai-new','新しい会話')}</div></header>${aiLocalPanel()}${c.messages.length?`<div class="ai-thread" data-chat="${e(c.id)}" data-count="${c.messages.length}">${c.messages.map((m,i)=>`<article class="ai-bubble ${m.role==='user'?'ai-user':'ai-assistant'}"><div class="ai-text">${e(m.text)}</div>${m.role==='assistant'?`<button type="button" class="ai-copy" data-act="ai-copy" data-id="${i}">コピー</button>`:''}</article>`).join('')}${aiPending.has(c.id)?'<p class="muted" role="status">情報を確認中…</p>':''}${aiEditControls(c)}<div id="ai-end"></div></div>`:`<div class="ai-welcome">${icon('sparkles')}<h2>今日は何をしますか？</h2><p class="muted">予定・天気・日常の質問</p><div class="ai-suggestions">${suggestions.map((s,i)=>btn(icon(['calendar','sun','book','clock','note','cart','sun','calendar'][i])+' '+e(s),'ai-prompt','ai-suggestion',`data-id="${e(s)}"`)).join('')}</div></div>`}<form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="1" maxlength="1000" aria-label="質問" placeholder="予定・天気・日常の質問を入力">${e(aiDraft)}</textarea><button type="submit" class="ai-send" aria-label="送信" ${aiPending.has(c.id)?'disabled':''}>${icon('up')}</button></form></div>`;}
 
 render();initSW();refreshWeather();syncQueue(300);
 setTimeout(()=>gdsAutoRefresh(),700);

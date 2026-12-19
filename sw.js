@@ -1,7 +1,7 @@
 /* Keep VERSION synchronized with version.json and app.js. */
-const VERSION='1.4.3';
+const VERSION='1.4.5';
 const PREFIX='my-life-'+self.registration.scope+'-';
-const CACHE=PREFIX+VERSION+'-unified-r1';
+const CACHE=PREFIX+VERSION+'-dialogue-r1';
 const ASSETS=['./','./index.html','./style.css','./app.js','./ai-worker.js','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await Promise.all(ASSETS.map(asset=>cache.add(new Request(asset,{cache:'reload'}))));})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
