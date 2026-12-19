@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.4.5', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.4.6', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -137,6 +137,7 @@ $('#import-file').addEventListener('change',async ev=>{const file=ev.target.file
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
 // Keep earlier entries when adding a new release. Newest first.
 const releaseHistory=[
+  {"version": "1.4.6", "title": "日本語の表記ゆれ対応", "changes": ["数字・漢数字・ひらがな・全角の日時表現を統一して解析", "予定・課題・バイトなどのひらがな入力、カタカナ表記ゆれに対応", "引用内の原文を保持し、曖昧な時刻は聞き返す。既存の同期・確認処理を維持"]},
   {"version": "1.4.5", "title": "対話型データ操作の強化", "changes": ["自然な日付・時間表現を拡張し、不足情報を会話で確認", "チャット内で下書きを修正・候補選択・確定・キャンセル", "買い物・欲しいもの・同一予定の複数日登録、毎週の予定、相対的な時刻変更に対応", "確認前の保存を防ぎ、既存の同期・データ・画面を維持"]},
   {"version": "1.4.4", "title": "AIチャット・クイック追加の画面改善", "changes": ["クイック追加の8項目をホームと同じカラーアイコンに変更", "AI画面をチャット中心に整理。会話AIの操作と説明をコンパクトに集約", "ChatGPTへのリンクを会話履歴の隣の小さなアイコンに移動", "チャット欄をスクロール可能にし、入力欄と5つの下部メニューを維持"]},
   {"version": "1.4.3", "title": "統合型AIアシスタント", "changes": ["生活管理と端末内の自由会話を一つのチャットに統合（自動判定）", "8つの生活管理機能・天気・GDSの確認、日週まとめ、空き時間・重複・集計・検索を追加", "会話から登録・編集・削除の確認画面を開く（対応する指示形式）", "会話履歴・5メニュー・Google/GDS同期を維持。端末内会話AIは試験機能"]},
@@ -600,8 +601,8 @@ const aiTopics=['weather','events','free','tasks','plan','shopping','wishes','gy
 const aiLabel={events:'予定',tasks:'課題',classes:'授業',shifts:'バイト',shopping:'買い物リスト',wishes:'欲しいものリスト',notes:'メモ',gym:'ジム',gds:'GDS',weather:'天気'};
 const aiShiftDay=(d,n)=>{const t=dt(d);t.setDate(t.getDate()+n);return ds(t);};
 const aiRangeDays=(a,b)=>{const out=[];for(let d=a;d<=b&&out.length<366;d=aiShiftDay(d,1))out.push(d);return out;};
-const aiNorm=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
-const aiQuote=s=>[...s.matchAll(/[「『“\"]([^」』”\"]+)[」』”\"]/g)].map(m=>m[1].trim());
+const aiNorm=s=>String(s??'').normalize('NFKC').toLowerCase().trim().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const aiQuote=s=>[...s.matchAll(/[「『“\"＂]([^」』”\"＂]+)[」』”\"＂]/g)].map(m=>m[1].trim());
 
 const AI_LOCAL_KEY='my-life:assistant:v1';
 const aiBlank=()=>({id:uid(),title:'新しい会話',messages:[]});
@@ -633,7 +634,7 @@ function aiDate(q){const explicit=q.match(/(?:^|\D)(\d{4})[-/年](\d{1,2})[-/月
 function aiRange(q){const natural=aiNaturalDate(aiNumberText(q)),day=natural.date||aiDate(q);if(day==='invalid')return {invalid:true};if(day&&natural.raw){const tail=q.slice(natural.at+natural.raw.length),next=aiNaturalDate(tail);if(dateOK(next.date)&&next.date>=day&&/^\s*から/.test(tail)&&/まで/.test(tail))return {day,last:next.date,explicit:true};}if(day&&!/1週間|7日間/.test(q))return {day,last:day,explicit:true};if(/今月|先月|来月/.test(q)){const t=dt(today());t.setDate(1);t.setMonth(t.getMonth()+(/今月/.test(q)?0:/先月/.test(q)?-1:/来月/.test(q)?1:0));const from=ds(t);t.setMonth(t.getMonth()+1);t.setDate(0);return {day:from,last:ds(t),explicit:true};}if(/今週|来週|先週/.test(q)){const t=dt(today()),delta=(t.getDay()+6)%7;const from=aiShiftDay(today(),-delta+(/来週/.test(q)?7:/先週/.test(q)?-7:0));return {day:from,last:aiShiftDay(from,6),explicit:true};}if(/1週間|7日間/.test(q)){const from=day||today();return {day:from,last:aiShiftDay(from,6),explicit:true};}const wd=q.match(/([日月火水木金土])曜日/);if(!day&&wd){const n=['日','月','火','水','木','金','土'].indexOf(wd[1]);const from=aiShiftDay(today(),(n-dt(today()).getDay()+7)%7);return {day:from,last:from,explicit:true};}return day?{day,last:day,explicit:true}:null;}
 function aiValidContext(c){if(!c||!dateOK(c.day)||!aiTopics.includes(c.topic))return null;return {day:c.day,last:dateOK(c.last)&&c.last>=c.day&&c.last<=aiShiftDay(c.day,365)?c.last:c.day,topic:c.topic,query:typeof c.query==='string'?c.query.slice(0,300):'',explicit:!!c.explicit};}
 function aiIntent(q){if(/(?:とは[？?。]*$|の意味|の仕組み|の作り方|書き方|解き方|プログラムの|勉強のコツ|一般的な)/.test(q)&&!/(?:私の|自分の|今日|明日|来週|今週|今月|登録|リスト|GDS)/i.test(q))return '';if(/横断検索|まとめて検索|全部探|全体から|関連する情報|を検索|を探して/.test(q))return 'search';if(/天気|予報/.test(q)&&/予定|時間割|授業|課題|バイト/.test(q)&&/と|まとめ|一緒/.test(q))return 'summary';if(/重複|重なっ|かぶっ|被っ/.test(q))return 'overlap';if(/やること|タスク一覧|to\s*do/i.test(q))return 'todo';if(/まとめ|一日の情報|1日の情報|全部教えて/.test(q)&&/今日|明日|今週|来週|昨日|明後日|予定|生活|1週間/.test(q))return 'summary';if(/ジム.*(?:バイト|勤務)|(?:バイト|勤務).*ジム|生活記録|生活.*集計/.test(q))return 'stats';if(/空き|空いて|暇な時間|空く時間/.test(q))return 'free';if(/スケジュール.*(?:考え|提案|立て)|予定.*(?:立て|提案)|(?:今日|明日|今週|来週).*計画/.test(q))return 'plan';if(/天気|予報|降水|傘|気温|最高気温|最低気温|晴れ|曇り|寒い|暑い|雨.*(?:降|必要)|雪.*降/.test(q))return 'weather';if(/GDS|Laboratory|Absence|輪講|研究室.*(?:予定|不在|カレンダー)/i.test(q))return 'gds';if(/欲しいもの|ほしいもの|ウィッシュ/.test(q))return 'wishes';if(/買い物|買うもの|未購入/.test(q))return 'shopping';if(/ジム/.test(q))return 'gym';if(/バイト|シフト|勤務時間/.test(q))return 'shifts';if(/課題|提出|宿題/.test(q))return 'tasks';if(/時間割|授業|[1-8]限/.test(q))return 'classes';if(/メモ/.test(q))return 'notes';if(/予定|カレンダー|スケジュール/.test(q))return 'events';return '';}
-function aiResolve(q,c){const text=q.normalize('NFKC').trim(),range=aiRange(text),prev=aiValidContext(c?.context),topic=aiIntent(text);if(range?.invalid)return {invalid:true,text};const follow=!!prev&&(/^(じゃあ|では|それなら|その日|その週|そのあと|次は|あと|で[、,]|その|続き|午前|午後|夜|夕方|何時|何件|何回|どのくらい|もう少し)/.test(text)||!!range&&!topic||topic==='weather'&&prev.topic==='weather'&&/傘|降水|雨|気温|最高|最低/.test(text));const inherited=follow&&!range;const t=topic||(follow?prev.topic:'');const r=range||(inherited?prev:null);return {topic:t,day:r?.day||today(),last:r?.last||today(),explicit:!!(r?.explicit),query:topic&&topic!==prev?.topic?text:follow?prev.query||text:text,text};}
+function aiResolve(q,c){const text=aiNumberText(q).trim(),range=aiRange(text),prev=aiValidContext(c?.context),topic=aiIntent(text);if(range?.invalid)return {invalid:true,text};const follow=!!prev&&(/^(じゃあ|では|それなら|その日|その週|そのあと|次は|あと|で[、,]|その|続き|午前|午後|夜|夕方|何時|何件|何回|どのくらい|もう少し)/.test(text)||!!range&&!topic||topic==='weather'&&prev.topic==='weather'&&/傘|降水|雨|気温|最高|最低/.test(text));const inherited=follow&&!range;const t=topic||(follow?prev.topic:'');const r=range||(inherited?prev:null);return {topic:t,day:r?.day||today(),last:r?.last||today(),explicit:!!(r?.explicit),query:topic&&topic!==prev?.topic?text:follow?prev.query||text:text,text};}
 function aiEvents(day){return [...allEvents(day,Object.keys(eventTypes)),...davExternal(day),...gdsExternal(day)].sort((a,b)=>(a.start||'').localeCompare(b.start||'')||a.title.localeCompare(b.title,'ja'));}
 const aiEventText=a=>`${a.allDay?'終日':a.start||'時刻未定'}${!a.allDay&&a.end?'〜'+a.end:''}　${a.title}${a.kind==='gds'?' ['+a.calendar+']':a.kind==='caldav'?' ['+a.accountName+']':a.google?' [Google]':''}${a.room?'（'+a.room+'）':''}`;
 function aiTasks(){return data.tasks.filter(t=>t.status!=='done').slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.time||'23:59').localeCompare(b.time||'23:59'));}
@@ -649,7 +650,7 @@ function aiGaps(day,minimum=30){const {busy,unknown}=aiBusy(day);let cursor=9*60
 function aiTaskRows(ctx){const tasks=aiTasks();return ctx.explicit?tasks.filter(t=>t.due&&t.due>=ctx.day&&t.due<=ctx.last):tasks;}
 function aiTaskText(t){return `・${t.title} — ${t.due?shortDate(t.due)+(t.time?' '+t.time:''):'期限未設定'}${t.due&&t.due<today()?'（期限超過）':''}`;}
 function aiShiftStats(days){let minutes=0,unknown=0,count=0;for(const day of days)for(const r of data.shifts){const a=occurrence(r,day);if(!a)continue;count++;if(timeOK(a.start)&&timeOK(a.end)&&a.start!==a.end)minutes+=(aiMin(a.end)-aiMin(a.start)+1440)%1440;else unknown++;}return `バイト：${count}回、登録上の勤務時間 ${aiDuration(minutes)}${unknown?`（時刻不明 ${unknown}件を除く）`:''}。休憩時間は未控除。`;}
-function aiSearch(q,ctx){let term=aiQuote(q)[0]||q.replace(/横断検索|まとめて検索|全部探して|を検索(?:して)?|を探して|関連する情報|に関係する情報|全体から|検索|探して|ください|[？?。]/g,'').replace(/^(?:メモ|予定|課題|GDS)(?:で|から)/i,'').replace(/(?:の|を|に関係する|に関連する|について|を全部)$/,'').trim();if(!term)return '検索語を「輪講」を横断検索、のように指定してください。';const n=aiNorm(term),hits=[];const labels={tasks:'課題',classes:'時間割',events:'予定',shifts:'バイト',shopping:'買い物',wishes:'欲しいもの',notes:'メモ'};for(const [k,l] of Object.entries(labels)){for(const a of data[k])if([a.title,a.subject,a.memo,a.body,a.room,a.teacher].some(v=>aiNorm(v).includes(n)))hits.push(`${l}：${a.title||'無題'}${a.due?' '+a.due:a.date?' '+a.date:''}${k==='notes'&&a.body?' — '+a.body.slice(0,120):''}`);}const externalDays=ctx.explicit?aiRangeDays(ctx.day,ctx.last):aiRangeDays(aiShiftDay(today(),-30),aiShiftDay(today(),90));const seen=new Set();for(const day of externalDays)for(const a of [...syncExternal(day),...davExternal(day),...gdsExternal(day)])if(!seen.has(a.id+'|'+day)&&[a.title,a.memo,a.calendar].some(v=>aiNorm(v).includes(n))){seen.add(a.id+'|'+day);hits.push(`${a.calendar||a.accountName||'Google'}：${day} ${aiEventText(a)}`);}return `「${term}」の検索結果：${hits.length}件\n${aiList(hits,x=>'・'+x)}\n${aiScope}`;}
+function aiSearch(q,ctx){let term=aiQuote(q)[0]||q.replace(/横断検索|まとめて検索|全部探して|を検索(?:して)?|を探して|関連する情報|に関係する情報|全体から|検索|探して|ください|[？?。]/g,'').replace(/^(?:メモ|予定|課題|GDS)(?:で|から)/i,'').replace(/(?:の|を|に関係する|に関連する|について|を全部)$/,'').trim();if(!term)return '検索語を「輪講」を横断検索、のように指定してください。';const n=aiMatchText(term),hits=[];const labels={tasks:'課題',classes:'時間割',events:'予定',shifts:'バイト',shopping:'買い物',wishes:'欲しいもの',notes:'メモ'};for(const [k,l] of Object.entries(labels)){for(const a of data[k])if([a.title,a.subject,a.memo,a.body,a.room,a.teacher].some(v=>aiMatchText(v??'').includes(n)))hits.push(`${l}：${a.title||'無題'}${a.due?' '+a.due:a.date?' '+a.date:''}${k==='notes'&&a.body?' — '+a.body.slice(0,120):''}`);}const externalDays=ctx.explicit?aiRangeDays(ctx.day,ctx.last):aiRangeDays(aiShiftDay(today(),-30),aiShiftDay(today(),90));const seen=new Set();for(const day of externalDays)for(const a of [...syncExternal(day),...davExternal(day),...gdsExternal(day)])if(!seen.has(a.id+'|'+day)&&[a.title,a.memo,a.calendar].some(v=>aiMatchText(v??'').includes(n))){seen.add(a.id+'|'+day);hits.push(`${a.calendar||a.accountName||'Google'}：${day} ${aiEventText(a)}`);}return `「${term}」の検索結果：${hits.length}件\n${aiList(hits,x=>'・'+x)}\n${aiScope}`;}
 function aiReply(q,ctx){
  if(loadError)return '保存データを正常に読み込めません。設定からバックアップをご確認ください。';
  const {day,last,topic}=ctx,days=aiRangeDays(day,last),label=day===last?shortDate(day):`${shortDate(day)}〜${shortDate(last)}`,rows=days.flatMap(d=>aiEvents(d).map(a=>({...a,date:d}))),tasks=aiTaskRows(ctx);
@@ -678,10 +679,69 @@ const aiEditNames={events:'予定',shifts:'バイト',tasks:'課題',classes:'�
 const aiSeriesKey=k=>k==='events'||k==='shifts';
 const aiDatedKey=k=>aiSeriesKey(k)||k==='gym'||k==='tasks';
 const aiEditKey=q=>/欲しいもの|ほしいもの|ウィッシュ/.test(q)?'wishes':/買い物|買うもの|買わな|買っと|買った|買い足/.test(q)?'shopping':/メモ/.test(q)?'notes':/ジム/.test(q)?'gym':/バイト|シフト|勤務/.test(q)?'shifts':/課題|宿題|レポート|提出/.test(q)?'tasks':/時間割|授業|[1-8]限/.test(q)?'classes':/予定|スケジュール|カレンダー/.test(q)?'events':'';
-// Convert Japanese number words only next to calendar/time units.
-function aiNumberText(q){const digit={'零':0,'〇':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};return q.replace(/(?:^|[^\d])(\d{1,2})\s*(?:から|[〜~～−–-])\s*(?=\d{1,2}時)/g,m=>m.replace(/(\d{1,2})(?=\s*(?:から|[〜~～−–-]))/,'$1時')).replace(/[零〇一二三四五六七八九十百]+(?=時間|週間|時|分|日後|日前|日|月|限)/g,v=>{let total=0,n=0;for(const c of v){if(c==='十'||c==='百'){total+=(n||1)*(c==='十'?10:100);n=0;}else n=n*10+digit[c];}return String(total+n);});}
+// Normalize only recognized command/date/time spellings; retain user text for payloads.
+const aiKanaDigits=[['ぜろ','れい','まる'],['いち'],['に'],['さん'],['よん','し'],['ご'],['ろく'],['なな','しち'],['はち'],['きゅう','く']];
+const aiKanaNumbers=new Map();
+for(let n=0;n<100;n++){
+ const t=Math.floor(n/10),u=n%10;
+ const heads=t===0?['']:t===1?['じゅう','じゅー','じゅ']:aiKanaDigits[t].flatMap(x=>[x+'じゅう',x+'じゅー',x+'じゅ']);
+ const tails=u===0&&t?['']:aiKanaDigits[u];
+ for(const h of heads)for(const v of tails)aiKanaNumbers.set(h+v,n);
+}
+const aiKanaNumRE=[...aiKanaNumbers.keys()].sort((a,b)=>b.length-a.length).join('|');
+const aiKanjiNum=v=>{const d={'零':0,'〇':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};let total=0,n=0;for(const c of v){if(c==='十'||c==='百'||c==='千'){total+=(n||1)*({'十':10,'百':100,'千':1000})[c];n=0;}else n=n*10+d[c];}return total+n;};
+const aiDayKana={'ついたち':1,'ふつか':2,'みっか':3,'よっか':4,'いつか':5,'むいか':6,'なのか':7,'ようか':8,'ここのか':9,'とおか':10,'じゅうよっか':14,'はつか':20,'にじゅうよっか':24};
+const aiAliasPairs=[
+ ['べんきょう','勉強'],['とうきょう','とうきょう'],['きょうと','きょうと'],['きょうしつ','きょうしつ'],['きょうか','きょうか'],['きょうみ','きょうみ'],['きょうりょく','きょうりょく'],['きょうだい','きょうだい'],
+ ['かいものりすと','買い物リスト'],['ほしいものりすと','欲しいものリスト'],['欲しいものりすと','欲しいものリスト'],['買い物りすと','買い物リスト'],['かいもの','買い物'],['ほしいもの','欲しいもの'],['うぃっしゅ','ウィッシュ'],['じかんわり','時間割'],['すけじゅーる','スケジュール'],['かれんだー','カレンダー'],['じゅぎょう','授業'],['しふと','シフト'],['あるばいと','アルバイト'],['ばいと','バイト'],['よてい','予定'],['かだい','課題'],['しゅくだい','宿題'],['れぽーと','レポート'],['じむ','ジム'],['めも','メモ'],['てんき','天気'],['よほう','予報'],['こうすいかくりつ','降水確率'],['こうすい','降水'],['さいこうきおん','最高気温'],['さいていきおん','最低気温'],['きおん','気温'],['かさ','傘'],['はれ','晴れ'],['くもり','曇り'],['あめ','雨'],['けんきゅうしつ','研究室'],['りんこう','輪講'],['じーでぃーえす','GDS'],
+ ['しあさって','明々後日'],['あさって','明後日'],['あした','明日'],['あす','明日'],['きょう','今日'],['きのう','昨日'],['おととい','一昨日'],['ほんじつ','本日'],['さらいしゅう','再来週'],['らいしゅう','来週'],['こんしゅう','今週'],['せんしゅう','先週'],['らいげつ','来月'],['こんげつ','今月'],['せんげつ','先月'],['らいねん','来年'],['ことし','今年'],['きょねん','去年'],['まいしゅう','毎週'],['まいつき','毎月'],['まいにち','毎日'],['かくしゅう','隔週'],['つぎの','次の'],['こんどの','今度の'],['くりすます','クリスマス'],['がんじつ','元日'],['がんたん','元旦'],['おおみそか','大晦日'],
+ ['げつようび','月曜日'],['かようび','火曜日'],['すいようび','水曜日'],['もくようび','木曜日'],['きんようび','金曜日'],['どようび','土曜日'],['にちようび','日曜日'],['げつよう','月曜'],['かよう','火曜'],['すいよう','水曜'],['もくよう','木曜'],['きんよう','金曜'],['どよう','土曜'],['にちよう','日曜'],
+ ['ごぜんちゅう','午前中'],['ごぜん','午前'],['ごご','午後'],['ゆうがた','夕方'],['しんや','深夜'],['ひるごろ','昼頃'],['よるごろ','夜頃'],['あさ','朝'],['ひる','昼'],['よる','夜'],['しゅうじつ','終日'],['じかんみてい','時間未定'],['じかんはみてい','時間は未定'],['じかんなし','時間なし'],['しゅうりょうみてい','終了未定'],['しゅうりょう','終了'],['かいし','開始'],['きげんみてい','期限未定'],['きげんなし','期限なし'],['きげん','期限'],['みてい','未定'],
+ ['とうろく','登録'],['ついか','追加'],['へんこう','変更'],['さくじょ','削除'],['しゅうせい','修正'],['へんしゅう','編集'],['きろく','記録'],['こうしん','更新'],['いれといて','入れといて'],['いれておいて','入れておいて'],['いれとく','入れとく'],['いれて','入れて'],['けして','消して'],['とりけして','取り消して'],['とりけし','取り消し'],['きゃんせる','キャンセル'],['ちゅうし','中止'],['おくらせ','遅らせ'],['はやめ','早め'],['かえて','変えて'],['いどう','移動'],['ほぞん','保存'],['かくてい','確定'],['なまえ','名前'],['たいとる','タイトル'],['ほんぶん','本文'],['ていしゅつずみ','提出済み'],['ていしゅつ','提出'],['みていしゅつ','未提出'],['みこうにゅう','未購入'],['こうにゅうずみ','購入済み'],['かんりょう','完了'],['いったよ','行ったよ'],['いった','行った'],['いきました','行きました'],['かった','買った'],['かわないと','買わないと'],['かっといて','買っといて'],['ださないと','出さないと'],['おわった','終わった'],['ともだちとあそぶ','友達と遊ぶ'],['ともだちとあう','友達と会う'],['はいしゃ','歯医者'],['びよういん','美容院'],['えいがにいく','映画に行く'],
+ ['おしえて','教えて'],['みせて','見せて'],['かくにん','確認'],['けんさく','検索'],['さがして','探して'],['いちらん','一覧'],['りすと','リスト'],['あいている','空いている'],['あいてる','空いてる'],['あきじかん','空き時間'],['あくじかん','空く時間'],['じゅうふく','重複'],['ちょうふく','重複'],['かさなっ','重なっ'],['しゅうけい','集計'],['ごうけい','合計'],['ひかく','比較'],['けいかく','計画'],['ていあん','提案'],['なんじ','何時'],['なんかい','何回'],['なんけん','何件'],['なんげん','何限'],['なんにち','何日'],['ぜんぶ','全部'],['すべて','すべて'],['ひつよう','必要'],['さむい','寒い'],['あつい','暑い']
+].sort((a,b)=>b[0].length-a[0].length);
+const aiAliasMap=new Map(aiAliasPairs);
+const aiAliasRE=new RegExp(aiAliasPairs.map(a=>a[0]).join('|'),'g');
+function aiNormalizeInput(raw){
+ const original=String(raw??'');let text='',spans=[]; // Map every normalized character to its original source span.
+ const quoted=/[「『“"＂]([^」』”"＂]*)[」』”"＂]/g;
+ function append(part,offset,protect){let v='',map=[];for(let i=0;i<part.length;){let ch=String.fromCodePoint(part.codePointAt(i));let len=ch.length; // NFKC handles full-width digits and half-width kana; combine dakuten with preceding kana.
+  if(!protect&&/[ﾞﾟ\u3099\u309a]/.test(part[i+len]||''))len++;ch=part.slice(i,i+len);const z=protect?ch:ch.normalize('NFKC');v+=z;for(let j=0;j<z.length;j++)map.push([offset+i,offset+i+len]);i+=len;}
+  function replace(re,fn){let out='',next=[],last=0;for(const m of v.matchAll(re)){const start=m.index,end=start+m[0].length,z=fn(m);out+=v.slice(last,start)+z;next.push(...map.slice(last,start));if(z===m[0])next.push(...map.slice(start,end));else{const a=map[start]?.[0]??offset,b=map[end-1]?.[1]??a;for(let j=0;j<z.length;j++)next.push([a,b]);}last=end;}out+=v.slice(last);next.push(...map.slice(last));v=out;map=next;}
+  if(!protect){
+   // Katakana command spellings, but not arbitrary names. Use kana-fold only for dictionary matches.
+   const fold=x=>x.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+   // Numbers and units in kana, including common minute sound changes.
+   replace(/(?:いっ|ろっ|はっ|じゅっ|じっ|にじゅっ|さんじゅっ|よんじゅっ|ごじゅっ)(?:ぷん|ふん)/g,m=>({'いっ':1,'ろっ':6,'はっ':8,'じゅっ':10,'じっ':10,'にじゅっ':20,'さんじゅっ':30,'よんじゅっ':40,'ごじゅっ':50})[m[0].slice(0,-2)]+'分');
+   // Irregular day readings may be ordinary words (e.g. いつか = someday).
+   // Require a month prefix for ambiguous forms, or an explicit relative-date suffix.
+   replace(/(\d{1,2}月|\d{1,2}がつ|(?:今|来|先)月(?:の)?|(?:こん|らい|せん)げつ(?:の)?)(じゅうよっか|にじゅうよっか|ついたち|ふつか|みっか|よっか|いつか|むいか|なのか|ようか|ここのか|とおか|はつか)/g,m=>m[1]+aiDayKana[m[2]]+'日');
+   replace(/(?:ふつか|みっか|よっか|むいか|ここのか|とおか|はつか)(?:ご|まえ)(?=の|に|から|まで|[、。！？!?\s]|$)/g,m=>{const suffix=m[0].endsWith('ご')?'ご':'まえ';return aiDayKana[m[0].slice(0,-suffix.length)]+'日'+(suffix==='ご'?'後':'前');});
+   replace(/(^|[、。\s])(じゅうよっか|にじゅうよっか|ついたち|ふつか|みっか|よっか|むいか|ここのか|とおか|はつか)(?=の|に|まで|から|と|[、。！？!?\s]|$)/g,m=>m[1]+aiDayKana[m[2]]+'日');
+   const units='じかん|しゅうかん|にちご|にちまえ|かげつ|がつ|にち|じ|ふん|ぷん|げん|ばん|かい|時間|週間|時|分|日|月|限|番|回';
+   const nums='[0-9]+|[零〇一二三四五六七八九十百千]+|'+aiKanaNumRE;
+   replace(new RegExp('('+nums+')\\s*('+units+')(?![ゃゅょ])','g'),m=>{const x=m[1],u=m[2];const n=/^\d+$/.test(x)?Number(x):/^[零〇一二三四五六七八九十百千]+$/.test(x)?aiKanjiNum(x):aiKanaNumbers.get(x);if(n===undefined)return m[0];const unit=({'じかん':'時間','しゅうかん':'週間','にちご':'日後','にちまえ':'日前','かげつ':'か月','がつ':'月','にち':'日','じ':'時','ふん':'分','ぷん':'分','げん':'限','ばん':'番','かい':'回'})[u]||u;return n+unit;});
+   replace(/(\d{1,2}時)\s*はん/g,m=>m[1]+'半');
+   replace(/(\d+)(時間|週間|日|分)\s*(ご|まえ)(?=に|の|まで|から|[、。！？!?\s]|$)/g,m=>m[1]+m[2]+(m[3]==='ご'?'後':'前'));
+   // Match dictionary in hiragana, retaining original spelling for payload extraction.
+   const folded=fold(v);let out='',next=[],last=0;for(const m of folded.matchAll(aiAliasRE)){const start=m.index,end=start+m[0].length;const z=aiAliasMap.get(m[0])===m[0]?v.slice(start,end):aiAliasMap.get(m[0]);out+=v.slice(last,start)+z;next.push(...map.slice(last,start));if(z===v.slice(start,end))next.push(...map.slice(start,end));else for(let j=0;j<z.length;j++)next.push([map[start][0],map[end-1][1]]);last=end;}out+=v.slice(last);next.push(...map.slice(last));v=out;map=next;
+   replace(/(^|[^\d])(\d{1,2})\s*(から|[〜~～−–-])\s*(?=\d{1,2}時)/g,m=>m[1]+m[2]+'時'+m[3]);
+   replace(/(\d{1,2})\s*:\s*(\d{2})(?!\d)/g,m=>m[1]+':'+m[2]);
+  }
+  text+=v;spans.push(...map);
+ }
+ let last=0;for(const m of original.matchAll(quoted)){append(original.slice(last,m.index),last,false);append(m[0],m.index,true);last=m.index+m[0].length;}append(original.slice(last),last,false);
+ function restore(value){const str=String(value??'');if(!str)return str;const at=text.indexOf(str);if(at>=0&&text.indexOf(str,at+1)<0){return original.slice(spans[at][0],spans[at+str.length-1][1]);}
+  // A cleaned title may have had command words removed. Restore only whole normalized spans that are unambiguous.
+  const edits=new Map();for(let i=0;i<spans.length;){let j=i+1;while(j<spans.length&&spans[j][0]===spans[i][0]&&spans[j][1]===spans[i][1])j++;const before=original.slice(...spans[i]),after=text.slice(i,j);if(before!==after){if(!edits.has(after))edits.set(after,new Set());edits.get(after).add(before);}i=j;}
+  let v=str;for(const [after,befores] of [...edits].sort((a,b)=>b[0].length-a[0].length))if(after.length>1&&befores.size===1&&v.includes(after))v=v.replaceAll(after,[...befores][0]);return v;
+ }
+ return {text,restore};
+}
+function aiNumberText(q){return aiNormalizeInput(q).text;}
+function aiMatchText(q){return aiNorm(aiNumberText(q)).replace(/うちあわせ|打ち合わせ|打合せ/g,'打合せ').replace(/べんきょう/g,'勉強').replace(/かいぎ/g,'会議').replace(/えいご/g,'英語').replace(/すうがく/g,'数学').replace(/めんだん/g,'面談').replace(/どくしょ/g,'読書').replace(/さぎょう/g,'作業').replace(/えいが/g,'映画').replace(/ぎゅうにゅう/g,'牛乳').replace(/たまご|玉子/g,'卵');}
 function aiNaturalDate(q,base=today()){
- const masked=q.replace(/[「『“"]([^」』”"]+)[」』”"]/g,m=>' '.repeat(m.length)),found=[],y=dt(base).getFullYear();
+ const masked=q.replace(/[「『“"＂]([^」』”"＂]+)[」』”"＂]/g,m=>' '.repeat(m.length)),found=[],y=dt(base).getFullYear();
  const take=(re,resolve)=>{const m=masked.match(re);if(m){const d=resolve(m);found.push({date:dateOK(d)?d:'invalid',raw:q.slice(m.index,m.index+m[0].length),at:m.index});}};
  take(/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?/,m=>{const a=m[0].match(/\d+/g);return `${a[0]}-${pad(a[1])}-${pad(a[2])}`;});
  take(/(来年|今年|去年)?(?:の)?(\d{1,2})(?:月|\/)(\d{1,2})日?/,m=>`${y+(m[1]==='来年'?1:m[1]==='去年'?-1:0)}-${pad(m[2])}-${pad(m[3])}`);
@@ -695,7 +755,7 @@ function aiNaturalDate(q,base=today()){
 // Only contiguous date lists may share a single draft. Mixed events remain separate.
 function aiDateSequence(q){const first=aiNaturalDate(q);if(!dateOK(first.date))return null;let dates=[first.date],end=first.at+first.raw.length;for(let i=0;i<10;i++){const tail=q.slice(end),sep=tail.match(/^\s*(?:と|、|,|・|および|及び)\s*/);if(!sep)break;const next=aiNaturalDate(tail.slice(sep[0].length));if(next.at!==0||!dateOK(next.date))break;dates.push(next.date);end+=sep[0].length+next.raw.length;}if(dates.length<2||dates.length>10||aiNaturalDate(q.slice(end)).date)return null;return {dates:[...new Set(dates)].sort(),start:first.at,end};}
 function aiNaturalTimes(q,previous=''){
- const matches=[];let period='';const masked=q.replace(/[「『“\"]([^」』”\"]+)[」』”\"]/g,m=>' '.repeat(m.length));const re=/(午前|午後|朝|夕方|夜|昼|深夜)?\s*(?:(\d{1,2}):(\d{2})|(\d{1,2})時(?!間)(?:(\d{1,2})分?|半)?|(?<=[〜~～])\s*(\d{1,2})(?!\d|日|月|限))/g;
+ const matches=[];let period='';const masked=q.replace(/[「『“\"＂]([^」』”\"＂]+)[」』”\"＂]/g,m=>' '.repeat(m.length));const re=/(午前|午後|朝|夕方|夜|昼|深夜)?\s*(?:(\d{1,2}):(\d{2})|(\d{1,2})時(?!間)(?:(\d{1,2})分?|半)?|(?<=[〜~～])\s*(\d{1,2})(?!\d|日|月|限))/g;
  for(const m of masked.matchAll(re)){let h=Number(m[2]??m[4]??m[6]),min=Number(m[3]??m[5]??(m[0].includes('半')?30:0));let p=m[1]||period;let ambiguous=false;const invalidPeriod=/午前|朝/.test(p)&&h>12;if(h===12&&/夜|深夜/.test(p))ambiguous=true;if(h<12&&h>0){if(/午後|夕方|夜|昼/.test(p))h+=12;else if(!p&&m[4]&&h<=11){if(previous&&timeOK(previous)&&Math.abs(aiMin(previous)-(h+12)*60-min)<Math.abs(aiMin(previous)-h*60-min))h+=12;else if(!previous)ambiguous=true;}}if(h===12&&/午前|深夜/.test(p))h=0;period=p;const time=`${pad(h)}:${pad(min)}`;matches.push({time,raw:m[0],at:m.index,ambiguous,valid:timeOK(time)&&!invalidPeriod});}
  // A bare ending hour after a range separator, or a fully specified duration.
  const dur=q.match(/(\d{1,2})時間(?:半|(?:(\d{1,2})分))?/);const minuteOnly=q.match(/(\d{1,3})分(?:間|だけ|程度|くらい|ぐらい|$)/);const mins=dur?Number(dur[1])*60+Number(dur[2]|| (dur[0].includes('半')?30:0)):minuteOnly?Number(minuteOnly[1]):0;
@@ -703,7 +763,7 @@ function aiNaturalTimes(q,previous=''){
 }
 const aiEditVerb=q=>/削除|消して|取り消|キャンセル(?:して|する)|なくなった|無くなった|中止になった/.test(q)?'delete':/変更|編集|修正|更新|遅らせ|早め|ずらし|ずらす|にして|に変え|買った|購入済|提出済|提出した|終わった|完了に/.test(q)?'edit':/追加|登録|記録|入れ(?:て|といて)|入れとく|入れてお|メモして|買わないと|買っと|買い足|欲しい(?:な|です|んだ|から|$)|ほしい(?:な|です|んだ|から|$)|行った|行きました|出さないと|提出しなきゃ/.test(q)?'add':'';
 function aiNaturalCommand(q,c){
- const s=aiNumberText(q.normalize('NFKC').trim()),key=aiEditKey(s),op=aiEditVerb(s),d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id);
+ const s=aiNumberText(q.trim()),key=aiEditKey(s),op=aiEditVerb(s),d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id);
  if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s)&&op)return true;
  if(/(?:一覧|リスト)(?:を)?(?:見せて|教えて|確認|表示)|(?:を)?(?:表|一覧|箇条書き|リスト)にして|行った[？?]|買った[？?]|提出した[？?]/.test(s)&&!/(?:追加|登録|削除|変更)/.test(s))return false;
  if(/[？?]$/.test(s)&&!/して[？?]$|入れといて[？?]$|くれる[？?]$/.test(s))return false;
@@ -721,21 +781,21 @@ function aiCleanName(q){
  return s.replace(/\d{1,2}時間(?:半|\d{1,2}分)?|毎週|毎月|毎日|終日|時間(?:は)?未定|午前中|午後|夕方|昼頃|夜頃|昼に|朝に|夜に|から|まで|[〜~～]|(?:買い物|欲しいもの|ほしいもの)(?:リスト)?(?:に|の|へ)?|(?:予定|課題|宿題|時間割|授業|メモ)(?:として|に|の|を)?|[1-8]限|(?:追加|登録|記録|変更|編集|修正|削除)(?:して|する|しといて|してください)?|入れ(?:といて|ておいて|て|とく)|メモして|買わないと|買っといて|買った|提出しなきゃ|出さないと|提出済みにして|提出した|なくなった|無くなった|消して|取り消して|キャンセルして|[。！!？?]/g,'').replace(/^[\s、のにをはへ]+|[\s、のにをはへ]+$/g,'').trim();
 }
 function aiMakeDraft(q,c){
- const s=aiNumberText(q.normalize('NFKC')),d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id),ref=!!last&&/さっき|先ほど|その予定|その課題|そのバイト|前の|さっきの|それ/.test(s),op=aiEditVerb(s)||'add',key=aiEditKey(s)||(ref?last.key:'events');
+ const input=aiNormalizeInput(q),s=input.text,d=aiNaturalDate(s),t=aiNaturalTimes(s),last=aiLastEdit.get(c.id),ref=!!last&&/さっき|先ほど|その予定|その課題|そのバイト|前の|さっきの|それ/.test(s),op=aiEditVerb(s)||'add',key=aiEditKey(s)||(ref?last.key:'events');
  const p={key,op,fields:{},stage:'collect',targetDate:'',targetName:'',snapshot:'',id:'',occ:false,choices:[],issues:[],nonce:uid(),created:Date.now()};
  if(d.date==='invalid')p.issues.push('日付が存在しません。正しい日付を入力してください。');
  if(/毎月|毎日|隔週|第[一二三四五1-5]/.test(s))p.unsupportedRepeat=true;
  if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s))return {error:'GDS・CalDAVは読み取り専用です。共有カレンダーは変更しません。'};
  if(/全部|すべて|一括/.test(s)&&op!=='add')return {error:'一括変更・削除は誤操作防止のため行いません。対象を1件ずつ指定してください。'};
- const quotes=aiQuote(s),seq=op==='add'&&!/毎週/.test(s)?aiDateSequence(s):null,clean=aiCleanName(seq?s.slice(0,seq.start)+s.slice(seq.end):s);
+ const quotes=aiQuote(q),seq=op==='add'&&!/毎週/.test(s)?aiDateSequence(s):null,clean=aiCleanName(seq?s.slice(0,seq.start)+s.slice(seq.end):s);
  if(op==='add'){
   if(aiDatedKey(key)&&dateOK(d.date))p.fields[key==='tasks'?'due':'date']=d.date;
   if(key==='gym'&&!d.raw&&/行った|行きました/.test(s))p.fields.date=today();
   if(key==='tasks'&&/期限(?:は)?未定|期限なし/.test(s))p.fields.noDue=true;
   if(key==='shifts')p.fields.title='アルバイト';
-  else if(key==='notes'){p.fields.title=quotes.length>1?quotes[0]:'';const body=s.replace(/^メモ(?:に|を)?(?:追加して|登録して|して)?[：:、\s]*/, '').replace(/(?:って|を)?メモ(?:に)?(?:追加して|登録して|して)[。！!]*$/, '').trim();p.fields.body=quotes.length>1?quotes[1]:quotes[0]||(/^(これ|この内容|さっきの内容)$/.test(body)?c.messages.at(-2)?.text||'':body);if(/^(?:メモ|して|追加して)$/.test(p.fields.body))p.fields.body='';}
-  else if(['shopping','wishes'].includes(key)){p.fields.items=(quotes.length?quotes:(clean||'').split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
-  else if(key!=='gym')p.fields.title=quotes[0]||clean;
+  else if(key==='notes'){p.fields.title=quotes.length>1?quotes[0]:'';const body=s.replace(/^メモ(?:に|を)?(?:追加して|登録して|して)?[：:、\s]*/, '').replace(/(?:って|を)?メモ(?:に)?(?:追加して|登録して|して)[。！!]*$/, '').replace(/(?:を\s*)?(?:追加して|登録して)[。！!]*$/, '').trim();p.fields.body=quotes.length>1?quotes[1]:quotes[0]||(/^(これ|この内容|さっきの内容)$/.test(body)?c.messages.at(-2)?.text||'':input.restore(body));if(/^(?:メモ|して|追加して)$/.test(p.fields.body))p.fields.body='';}
+  else if(['shopping','wishes'].includes(key)){p.fields.items=(quotes.length?quotes:(input.restore(clean)||'').split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
+  else if(key!=='gym')p.fields.title=quotes[0]||input.restore(clean);
   if(key==='classes'){const wd=s.match(/([月火水木金])曜/),per=s.match(/([1-8])限/);if(wd)p.fields.day=days.indexOf(wd[1]);if(per)p.fields.period=Number(per[1])-1;}
   if(/毎週/.test(s)&&aiSeriesKey(key)){p.fields.repeat='weekly';p.fields.weekdays=[...s.matchAll(/([月火水木金土日])曜/g)].map(m=>days.indexOf(m[1]));const tail=d.raw?s.slice(d.at+d.raw.length):s,until=aiNaturalDate(tail);if(dateOK(until.date)&&/まで/.test(tail.slice(until.at+until.raw.length)))p.fields.until=until.date;}
   aiApplyTimes(p,s,t);if(seq&&['events','shifts','gym'].includes(key)){p.fields.dates=seq.dates;p.fields.date=seq.dates[0];}const other=d.raw?aiNaturalDate(s.replace(d.raw,'')):null;if(other?.date&&!p.fields.repeat&&!p.fields.dates&&aiDatedKey(key)){p.issues.push('日付が複数あります。今回は1日分の下書きにしています。登録する日を1つ指定してください。');p.awaitSingleDate=true;}return p;
@@ -745,7 +805,7 @@ function aiMakeDraft(q,c){
  if(ref){p.key=last.key;p.targetDate=last.date||p.targetDate;p.targetName=last.title||'';p.preferredId=last.id||'';}
  else p.targetName=quotes[0]||clean.replace(/(?:を)?(?:\d+分|\d+時間)?(?:遅らせて|早めて|ずらして|にして|に変えて|終わった|完了にして).*$/,'').replace(/(?:の)?(?:バイト|シフト|ジム)(?:の)?$/,'').trim();
  // Separate source date and destination only when explicitly phrased as a change.
- if(op==='edit'&&!ref&&!quotes.length){const m=s.match(/^(.+?)を(.+?)(?:に|へ)(?:変更|変え|して|移動|ずら)/);if(m){p.targetName=aiCleanName(m[1]).replace(/(?:の)?(?:バイト|シフト|ジム)(?:の)?$/,'').trim();if(!aiNaturalDate(m[2]).date&&!aiNaturalTimes(m[2]).matches.length&&!/提出済|購入済|完了|未着手|作業中/.test(m[2])&&key!=='shifts'&&key!=='gym')p.fields.title=m[2].trim();}}
+ if(op==='edit'&&!ref&&!quotes.length){const m=s.match(/^(.+?)を(.+?)(?:に|へ)(?:変更|変え|して|移動|ずら)/);if(m){p.targetName=aiCleanName(m[1]).replace(/(?:の)?(?:バイト|シフト|ジム)(?:の)?$/,'').trim();if(!aiNaturalDate(m[2]).date&&!aiNaturalTimes(m[2]).matches.length&&!/提出済|購入済|完了|未着手|作業中/.test(m[2])&&key!=='shifts'&&key!=='gym')p.fields.title=input.restore(m[2].trim());}}
  const dest=s.match(/(?:を|から)\s*((?:\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?|\d{1,2}月\d{1,2}日|明後日|明日|今日|来週の?[月火水木金土日]曜(?:日)?))\s*(?:に|へ)(?:変更|移動|して|変え|ずら)/);
  if(dest){const dd=aiNaturalDate(dest[1]);if(dateOK(dd.date)){p.fields[key==='tasks'?'due':'date']=dd.date;if(d.raw===dd.raw&&!ref)p.targetDate='';}}
  if(quotes[1])p.fields[key==='notes'&&/本文/.test(s)?'body':'title']=quotes[1];
@@ -772,13 +832,13 @@ function aiApplyTimes(p,q,t=aiNaturalTimes(q,p.fields.start||'')){
 }
 function aiEditCandidates(p){
  if(p.key==='gym')return [];
- const k=p.key,term=aiNorm(p.targetName),rows=[];
+ const k=p.key,term=aiMatchText(p.targetName),rows=[];
  for(const r of data[k]||[]){if(k==='classes'&&r.term!==data.termId)continue;if(p.preferredId&&r.id!==p.preferredId)continue;
   if(aiSeriesKey(k)){if(p.targetDate){const a=occurrence(r,p.targetDate);if(a)rows.push({r,a,date:p.targetDate});}else rows.push({r,a:r,date:r.date});}
   else if(k==='tasks'&&p.targetDate&&r.due!==p.targetDate)continue;else rows.push({r,a:r,date:r.due||''});
  }
  if(p.targetTime&&aiSeriesKey(k)){const match=rows.filter(x=>x.a.start===p.targetTime);rows.length=0;rows.push(...match);}
- if(term){const eq=rows.filter(x=>aiNorm(x.a.title)===term);return eq.length?eq:rows.filter(x=>aiNorm(x.a.title).includes(term));}
+ if(term){const eq=rows.filter(x=>aiMatchText(x.a.title)===term);return eq.length?eq:rows.filter(x=>aiMatchText(x.a.title).includes(term));}
  return p.targetDate||p.preferredId?rows:[];
 }
 function aiPickEdit(p,x){p.id=x.r.id;p.snapshot=JSON.stringify(x.r);p.original={...x.a};p.targetDate=x.date||p.targetDate;p.occ=aiSeriesKey(p.key)&&x.r.repeat==='weekly';p.choices=[];p.stage='collect';if(p.delta!==undefined){const a=x.a;if(!timeOK(a.start)||!timeOK(a.end)){p.issues.push('元の開始・終了時刻が不明です。新しい時刻を指定してください。');}else{const start=aiMin(a.start)+p.delta,end=aiMin(a.end)+p.delta;if(start<0||start>=1440||end<0||end>=1440||a.end<a.start){p.issues.push('日付をまたぐ変更は、新しい日付と時刻を指定してください。');}else Object.assign(p.fields,{start:aiHM(start),end:aiHM(end)});}delete p.delta;}}
@@ -820,10 +880,10 @@ function aiEditSummary(p){const f=p.fields,a={...p.original,...f},k=p.key,op=p.o
  if(k==='gym')lines.push(p.op==='edit'?`${p.targetDate} → ${f.date}`:f.dates?.join('、')||f.date);else if(['shopping','wishes'].includes(k)&&p.op==='add')lines.push(...f.items.map(x=>'・'+x));else if(k==='notes')lines.push(a.title||'（タイトルなし）',a.body||'');else{lines.push(a.title||aiEditNames[k]);if(k==='tasks')lines.push('期限：'+(a.due||'未定')+(a.time?' '+a.time:''));if(k==='classes')lines.push(days[a.day]+'曜日 '+(a.period+1)+'限');if(aiSeriesKey(k)){const date=a.date&&p.occ?p.targetDate:a.date;lines.push(p.op==='add'&&f.dates?f.dates.join('、'):date||p.targetDate,a.allDay?'終日':a.start?(a.start+(a.end?'〜'+a.end+(a.end<a.start?'（翌日）':''):'（終了未定）')):'時間未定');if(a.repeat==='weekly'&&p.op==='add')lines.push('毎週 '+(a.weekdays?.length?a.weekdays:[dt(a.date).getDay()]).map(i=>days[i]+'曜').join('・')+(a.until?' まで '+a.until:'（終了日未設定）'));if(p.occ)lines.push('この日だけ変更');if(a.start&&a.end&&a.end>a.start){for(const day of f.dates||[date]){const overlaps=aiBusy(day).busy.filter(x=>x.a.id!==p.id&&x.s<aiMin(a.end)&&x.t>aiMin(a.start));if(overlaps.length)lines.push('重複の可能性：'+(f.dates?day+' ':'')+overlaps.map(x=>x.a.title).slice(0,5).join('、'));}}}if(a.status==='done')lines.push('提出済み');if(a.done!==undefined)lines.push(a.done?'購入済み・完了':'未購入・未完了');}
  if(p.op==='edit'&&p.original){const before=p.original;lines.push('変更前：'+[before.title,before.date||before.due,before.start&&before.start+'〜'+(before.end||''),before.time].filter(Boolean).join(' '));}return lines.join('\n');}
 function aiEditContinue(p,q,c){
- const s=aiNumberText(q.normalize('NFKC').trim());if(/^(?:キャンセル(?:して)?|やめ(?:る|て|とく)|中止|取り消し|なしで|やっぱりやめた|いいえ)[。！!]*$/.test(s)){aiEdits.delete(c.id);return '操作をキャンセルしました。データは変更していません。';}
+ const input=aiNormalizeInput(q.trim()),s=input.text;if(/^(?:キャンセル(?:して)?|やめ(?:る|て|とく)|中止|取り消し|なしで|やっぱりやめた|いいえ)[。！!]*$/.test(s)){aiEdits.delete(c.id);return '操作をキャンセルしました。データは変更していません。';}
  if(/^(?:はい|OK|ok|了解|登録(?:して|する)?|保存(?:して|する)?|確定(?:して)?|実行(?:して)?|それで|お願い(?:します)?)[。！!]*$/.test(s)){return p.stage==='confirm'?'確認ボタンを押すと保存されます。まだデータは変更していません。':aiEditPrompt(p,c);}
  if(p.stage==='choose'){const n=s.match(/^(\d{1,2})(?:番(?:目)?|で|にして)?[。！!]*$/);if(n){const x=p.choices[Number(n[1])-1];if(x&&JSON.stringify(data[p.key].find(r=>r.id===x.r.id))!==x.snapshot){p.stage='collect';p.awaiting='target';return '候補の内容が変わりました。もう一度対象を指定してください。';}if(!x)return '表示された候補の番号を選んでください。';if(aiSeriesKey(p.key)&&x.r.repeat==='weekly'&&!p.targetDate){p.targetName=x.r.title;p.preferredId=x.r.id;p.stage='collect';p.awaiting='targetDate';return '繰り返し予定です。どの日の予定ですか？';}aiPickEdit(p,x);return aiEditPrompt(p,c);}}
- const a=p.awaiting,f=p.fields,d=aiNaturalDate(s),quotes=aiQuote(s);const beforeFields=JSON.stringify(f);
+ const a=p.awaiting,f=p.fields,d=aiNaturalDate(s),quotes=aiQuote(q);const beforeFields=JSON.stringify(f);
  const incomingKey=aiEditKey(s),incomingOp=aiEditVerb(s);if(/GDS|CalDAV|Laboratory|Absence|研究室の共有/i.test(s)&&incomingOp)return 'GDS・CalDAVは読み取り専用です。未保存の下書きはそのままです。';
  if(incomingKey&&incomingKey!==p.key&&incomingOp&&/(?:追加|登録|削除|入れといて|消して|変更して)/.test(s))return '別の操作が指定されました。今の下書きを保存またはキャンセルしてから、新しい操作を指示してください。';let t=aiNaturalTimes(s,f.start||p.original?.start||'');
  if(p.timeQuestion&&!p.timeInvalid&&/^(?:午前|午後|夕方|夜|朝)(?:です|だよ|で)?[。！!]*$/.test(s)){const part=s.match(/午前|午後|夕方|夜|朝/)[0],original=p.timeQuestion;aiApplyTimes(p,original,aiNaturalTimes(part+original));return aiEditPrompt(p,c);}
@@ -848,14 +908,14 @@ function aiEditContinue(p,q,c){
  if(p.key==='classes'){const wd=s.match(/([月火水木金])(?:曜(?:日)?)?/),per=s.match(/([1-8])限/);if(wd&&(a==='weekday'||/曜/.test(s)))f.day=days.indexOf(wd[1]);if(per)f.period=Number(per[1])-1;}
  if(/毎週/.test(s)&&aiSeriesKey(p.key)){f.repeat='weekly';f.weekdays=[...s.matchAll(/([月火水木金土日])曜/g)].map(m=>days.indexOf(m[1]));}
  if(/1回だけ|一回だけ|今回だけ/.test(s)&&p.op==='add')f.repeat='once';
- if(a==='title'){const title=quotes[0]||(!d.date&&!t.matches.length&&!incomingOp?s:aiCleanName(s));if(title)f.title=title;}
- else if(a==='body'){f.body=quotes[0]||s;}
- else if(a==='items'){f.items=(quotes.length?quotes:s.split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
- else if(p.key==='notes'&&/本文/.test(s))f.body=quotes[0]||s.replace(/^本文(?:を|は|：|:)?/,'').replace(/に(?:変更して|して)$/,'');
- else if(/名前|タイトル|予定名|課題名|科目名|項目名/.test(s)&&p.key!=='gym'&&p.key!=='shifts'){const name=quotes[0]||s.replace(/^.*?(?:名前|タイトル|予定名|課題名|科目名|項目名)(?:を|は|：|:)?/,'').replace(/(?:に|へ)(?:変更して|変えて|して)?[。！!]*$/,'').trim();if(name)f.title=name;}
+ if(a==='title'){const title=quotes[0]||(!d.date&&!t.matches.length&&!incomingOp?s:aiCleanName(s));if(title)f.title=quotes[0]||input.restore(title);}
+ else if(a==='body'){f.body=quotes[0]||q.trim();}
+ else if(a==='items'){f.items=(quotes.length?quotes:q.trim().split(/、|,|と(?=\S)|\n|・/)).map(x=>x.trim()).filter(Boolean).slice(0,20);}
+ else if(p.key==='notes'&&/本文/.test(s))f.body=quotes[0]||input.restore(s.replace(/^本文(?:を|は|：|:)?/,'').replace(/に(?:変更して|して)$/,''));
+ else if(/名前|タイトル|予定名|課題名|科目名|項目名/.test(s)&&p.key!=='gym'&&p.key!=='shifts'){const name=quotes[0]||s.replace(/^.*?(?:名前|タイトル|予定名|課題名|科目名|項目名)(?:を|は|：|:)?/,'').replace(/(?:に|へ)(?:変更して|変えて|して)?[。！!]*$/,'').trim();if(name)f.title=quotes[0]||input.restore(name);}
  else if(quotes.length&&p.op==='edit'&&p.key!=='shifts')f.title=quotes[0];
- else if(a==='change'&&p.key!=='gym'&&p.key!=='shifts'&&!d.date&&!t.matches.length&&!/提出|購入|終わった|未着手|作業中|遅らせ|早め|ずら|未定/.test(s)){const m=s.match(/^(.+?)(?:に|へ)(?:変更して|変更|変えて|して)[。！!]*$/);if(m)f.title=m[1].trim();}
- if(['shopping','wishes'].includes(p.key)&&p.op==='add'&&/も追加|も入れ/.test(s)){const x=(quotes.length?quotes:aiCleanName(s).replace(/も$/,'').split(/、|,|と/)).map(x=>x.trim()).filter(Boolean);f.items=[...new Set([...(f.items||[]),...x])].slice(0,20);}
+ else if(a==='change'&&p.key!=='gym'&&p.key!=='shifts'&&!d.date&&!t.matches.length&&!/提出|購入|終わった|未着手|作業中|遅らせ|早め|ずら|未定/.test(s)){const m=s.match(/^(.+?)(?:に|へ)(?:変更して|変更|変えて|して)[。！!]*$/);if(m)f.title=input.restore(m[1].trim());}
+ if(['shopping','wishes'].includes(p.key)&&p.op==='add'&&/も追加|も入れ/.test(s)){const x=(quotes.length?quotes:input.restore(aiCleanName(s).replace(/も$/,'')).split(/、|,|と/)).map(x=>x.trim()).filter(Boolean);f.items=[...new Set([...(f.items||[]),...x])].slice(0,20);}
  if(/提出済|提出した|終わった/.test(s)&&p.key==='tasks')f.status='done';if(/未提出|未着手/.test(s)&&p.key==='tasks')f.status='todo';if(/作業中/.test(s)&&p.key==='tasks')f.status='doing';
  if(/買った|購入済|完了に/.test(s)&&['shopping','wishes'].includes(p.key))f.done=true;if(/未購入|未完了/.test(s)&&['shopping','wishes'].includes(p.key))f.done=false;
  if(t.mins>0&&t.mins<1440&&!t.matches.length&&aiSeriesKey(p.key)&&timeOK(f.start)&&!/遅らせ|早め|ずら/.test(s)){f.end=aiHM((aiMin(f.start)+t.mins)%1440);f.noEnd=false;}
@@ -918,7 +978,7 @@ async function aiLocalStart(){
  if(!confirm('会話モデルを読み込みます。初回は数百MBの通信が必要です。Wi-Fi環境をおすすめします。端末によっては動作しない場合があります。続けますか？'))return;
  aiLocal.status='loading';aiLocal.error='';aiLocal.progress=0;aiLocalRender();
  try{
-  const worker=new Worker('./ai-worker.js?v=1.4.5',{type:'module'});aiLocal.worker=worker;
+  const worker=new Worker('./ai-worker.js?v=1.4.6',{type:'module'});aiLocal.worker=worker;
   worker.onmessage=({data:m})=>{if(aiLocal.worker!==worker)return;if(m.type==='progress'){aiLocal.progress=Math.max(0,Math.min(100,Math.round((Number(m.progress)||0)*100)));const progress=$('#ai-load-progress');if(progress)progress.value=aiLocal.progress;const label=$('#ai-load-label');if(label)label.textContent=`モデル読み込み中 ${aiLocal.progress}%`;return;}const job=aiLocal.job;if(!job||job.id!==m.id)return;clearTimeout(job.timer);aiLocal.job=null;if(m.type==='done')job.resolve(m.text);else job.reject(Error(m.text||'モデルエラー'));};
   worker.onerror=()=>{if(aiLocal.worker===worker)aiLocalReset('モデルの読み込みまたは実行に失敗しました。WebGPUや通信状況を確認してください。');};
   await aiLocalCall('load',{},600000);if(aiLocal.worker!==worker)return;aiLocal.status='ready';aiLocalRender();
@@ -954,10 +1014,10 @@ function aiChatGPTLink(){return `<a class="icon-btn ai-gpt-link" href="https://c
 
 const aiPending=new Set();
 async function aiSend(q){
- q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id)||modal.open)return;const ctx=aiResolve(q,c),command=aiNaturalCommand(ctx.text,c),readDuringDraft=aiEdits.has(c.id)&&!!ctx.topic&&!command&&/(?:教えて|見せて|確認して|[？?])$/.test(ctx.text),write=(aiEdits.has(c.id)&&!readDuringDraft)||command,blocked=aiSafety.test(ctx.text),local=!ctx.topic&&!ctx.invalid&&!write&&!blocked;
+ q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id)||modal.open)return;const ctx=aiResolve(q,c),command=aiNaturalCommand(q,c),readDuringDraft=aiEdits.has(c.id)&&!!ctx.topic&&!command&&/(?:教えて|見せて|確認して|[？?])$/.test(ctx.text),write=(aiEdits.has(c.id)&&!readDuringDraft)||command,blocked=aiSafety.test(q.normalize('NFKC'))||aiSafety.test(ctx.text),local=!ctx.topic&&!ctx.invalid&&!write&&!blocked;
  // Only explicitly entered general-chat turns can reach the local model, never life-management answers.
  const source=local&&aiLocal.status==='ready'?{source:'local-chat'}:{};if(!c.messages.length)c.title=q.slice(0,35);c.messages.push({role:'user',text:q,...source});aiDraft='';aiPending.add(c.id);aiSave();render();let reply;
- try{if(blocked){reply=aiSafeRedirect;c.context=null;}else if(write){reply=aiEditHandle(ctx.text,c);c.context=null;}else if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else if(ctx.topic){if(['weather','summary'].includes(ctx.topic)&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}const inherited=!aiIntent(ctx.text)&&ctx.query&&ctx.query!==ctx.text;reply=aiReply(inherited?ctx.query+' '+ctx.text:ctx.text,ctx);if(readDuringDraft)reply+='\n（登録・変更の下書きは未保存のままです。）';c.context=aiValidContext(ctx);}else{c.context=null;reply=await aiLocalReply(c,q);}}
+ try{if(blocked){reply=aiSafeRedirect;c.context=null;}else if(write){reply=aiEditHandle(q,c);c.context=null;}else if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else if(ctx.topic){if(['weather','summary'].includes(ctx.topic)&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}const inherited=!aiIntent(ctx.text)&&ctx.query&&ctx.query!==ctx.text;reply=aiReply(inherited?ctx.query+' '+ctx.text:ctx.text,ctx);if(readDuringDraft)reply+='\n（登録・変更の下書きは未保存のままです。）';c.context=aiValidContext(ctx);}else{c.context=null;reply=await aiLocalReply(c,q);}}
  catch(err){console.warn('My Life AI:',err?.name||'error');reply='情報を確認できませんでした。もう一度お試しください。';}finally{aiPending.delete(c.id);}if(!aiState.chats.includes(c))return;c.messages.push({role:'assistant',text:reply||'質問をもう少し具体的に入力してください。',...source});c.messages=c.messages.slice(-60);aiSave();if(UI.page==='ai'&&aiCurrent()===c){render();if(!modal.open)requestAnimationFrame(()=>$('#ai-end')?.scrollIntoView({block:'nearest'}));}}
 function aiNew(){const c=aiBlank();aiState.chats.unshift(c);aiState.chats=aiState.chats.slice(0,30);aiState.active=c.id;aiDraft='';aiSave();render();}
 function aiHistory(){openModal('会話履歴',`<p class="muted">この端末内に保存した会話です。</p>${aiState.chats.map(c=>`<div class="item-row"><button type="button" class="grow ai-history-title" data-act="ai-open" data-id="${e(c.id)}">${e(c.title)}${c.id===aiState.active?' ・ 使用中':''}</button>${ib('trash','ai-delete','会話を削除',`data-id="${e(c.id)}"`)}</div>`).join('')}`);}
