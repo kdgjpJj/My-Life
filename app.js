@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.4.1', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.4.2', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -137,6 +137,7 @@ $('#import-file').addEventListener('change',async ev=>{const file=ev.target.file
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
 // Keep earlier entries when adding a new release. Newest first.
 const releaseHistory=[
+  {"version": "1.4.2", "title": "端末内生成AIの試験機能", "changes": ["WebLLMによる端末内会話の試験機能を追加（軽量Qwen2.5 0.5B）", "初回は任意でモデルを読み込み、進捗・停止・エラー表示に対応", "予定・天気・課題の生活管理モードと会話モードを切り替え", "既存データ、5つの下部メニュー、Google・GDS同期を維持"]},
   {"version": "1.4.1", "title": "AIアシスタントの天気・会話改善", "changes": ["AIタブで今日・明日・明後日の天気、降水確率、傘の目安を確認", "会話内で日付と話題を引き継ぎ、予定・空き時間・天気の追加質問に対応", "取得済みの気象庁・Open-Meteo予報を利用し、情報不足や古い予報を明示", "既存の5つのメニュー、会話履歴、Google・GDS同期を維持。外部生成AIは未接続"]},
   {"version": "1.4.0", "title": "AIタブ・ホームの検索配置改善", "changes": ["下部メニューを5つに維持し、検索をホーム右上へ移動", "AIタブに端末内の予定・課題・空き時間アシスタント、会話履歴、ChatGPTへのリンクを追加", "外部生成AIは未接続（利用条件を確認するまで無効）", "既存のGoogle・GDS同期と保存データを維持"]},
   {
@@ -250,7 +251,7 @@ function changeMonth(k,delta){const c=getCal(k),[y,m]=c.month.split('-').map(Num
 function toggleGym(date){commit(d=>{d.gym=d.gym.includes(date)?d.gym.filter(s=>s!==date):[...d.gym,date];},data.gym.includes(date)?'記録を取り消しました':'利用日を記録しました');}
 function openEvent(kind,id,date){if(kind==='gds')return gdsDetail(id,date);if(kind==='caldav')return davDetail(id,date);if(kind==='event'&&id.startsWith('google:'))return syncEditExternal(id);if(kind==='task')return editTask(id);if(kind==='class'){const r=data.classes.find(c=>c.id===id);if(!r)return;openModal(r.title,`<p>${e(shortDate(date))} ・ ${r.period+1}限</p><p class="muted">${e(data.periods[r.period].join('〜')+' '+r.room+' '+r.teacher)}</p>${r.memo?`<p class="preline" style="margin:12px 0">${e(r.memo)}</p>`:''}<div class="stack" style="margin-top:14px">${btn('この日を休講にする','skip-class','secondary wide',`data-id="${e(id)}" data-date="${date}"`)}${btn('時間割の授業を編集','edit-class','secondary wide',`data-id="${e(id)}"`)}</div>`);return;}editOccurrence(kind,id,date);}
 function clickAction(b){const {act,id,date,cal,filter,list,kind,dir}=b.dataset;if(act.startsWith('go-')){closeModal();go(act.slice(3));return;}switch(act){
- case 'ai-prompt':aiSend(id);break;case 'ai-new':aiNew();break;case 'ai-history':aiHistory();break;case 'ai-open':if(aiState.chats.some(c=>c.id===id)){aiState.active=id;aiDraft='';aiSave();closeModal();render();}break;case 'ai-delete':if(confirm('この会話を削除しますか？')){aiState.chats=aiState.chats.filter(c=>c.id!==id);if(!aiState.chats.length)aiState.chats=[aiBlank()];if(!aiState.chats.some(c=>c.id===aiState.active))aiState.active=aiState.chats[0].id;aiSave();render();aiHistory();}break;case 'ai-copy':aiCopy(id);break;
+ case 'ai-local-start':aiLocalStart();break;case 'ai-local-stop':aiLocalStop();break;case 'ai-mode':aiMode=id==='chat'&&aiLocal.status==='ready'?'chat':'life';aiDraft='';render();break;case 'ai-prompt':aiSend(id);break;case 'ai-new':aiNew();break;case 'ai-history':aiHistory();break;case 'ai-open':if(aiState.chats.some(c=>c.id===id)){aiState.active=id;aiDraft='';aiSave();closeModal();render();}break;case 'ai-delete':if(confirm('この会話を削除しますか？')){aiState.chats=aiState.chats.filter(c=>c.id!==id);if(!aiState.chats.length)aiState.chats=[aiBlank()];if(!aiState.chats.some(c=>c.id===aiState.active))aiState.active=aiState.chats[0].id;aiSave();render();aiHistory();}break;case 'ai-copy':aiCopy(id);break;
  case 'gds-auto-toggle':gdsAutoToggle();break;case 'gds-auto-now':closeModal();gdsAutoRefresh(true);break;case 'gds-auto-delete':gdsAutoDelete();break;case 'gds-manage':gdsManage();break;case 'gds-import':gdsImport();break;case 'gds-paste':gdsPaste();break;case 'gds-run':location.href='shortcuts://run-shortcut?name='+encodeURIComponent('My Life GDS同期');break;case 'gds-toggle':gdsToggle(id);break;case 'gds-clear':gdsClear();break;case 'dav-manage':davManage();break;case 'dav-add':davAdd();break;case 'dav-edit':davEdit(id);break;case 'dav-refresh':closeModal();davQueue(true);toast('外部カレンダーを更新中');break;
  case 'sync-open':syncOpen();break;case 'sync-now':closeModal();syncQueue(0);break;case 'sync-disconnect':syncDisconnect();break;
  case 'quick':quick();break;case 'quick-shopping':addList('shopping');break;case 'quick-wishes':addList('wishes');break;case 'quick-gym':closeModal();getCal('gym').month=month(today());getCal('gym').selected=today();go('gym');toggleGym(today());break;
@@ -593,7 +594,7 @@ function gdsAutoControls(){return `<div class="divider"></div><h3>1時間おき�
 // v1.4.1 — Local contextual planning assistant. No external inference or automatic data sharing.
 const AI_LOCAL_KEY='my-life:assistant:v1';
 const aiBlank=()=>({id:uid(),title:'新しい会話',messages:[]});
-function aiLoad(){try{const raw=JSON.parse(localStorage.getItem(AI_LOCAL_KEY)||'null');if(!raw||!Array.isArray(raw.chats))return null;const chats=raw.chats.filter(c=>c&&typeof c.id==='string'&&Array.isArray(c.messages)).slice(0,30).map(c=>({id:c.id.slice(0,100),title:String(c.title||'新しい会話').slice(0,60),context:aiValidContext(c.context),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string').slice(-60).map(m=>({role:m.role,text:m.text.slice(0,12000)}))}));return chats.length?{chats,active:chats.some(c=>c.id===raw.active)?raw.active:chats[0].id}:null;}catch{return null;}}
+function aiLoad(){try{const raw=JSON.parse(localStorage.getItem(AI_LOCAL_KEY)||'null');if(!raw||!Array.isArray(raw.chats))return null;const chats=raw.chats.filter(c=>c&&typeof c.id==='string'&&Array.isArray(c.messages)).slice(0,30).map(c=>({id:c.id.slice(0,100),title:String(c.title||'新しい会話').slice(0,60),context:aiValidContext(c.context),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string').slice(-60).map(m=>({role:m.role,text:m.text.slice(0,12000),...(m.source==='local-chat'?{source:'local-chat'}:{})}))}));return chats.length?{chats,active:chats.some(c=>c.id===raw.active)?raw.active:chats[0].id}:null;}catch{return null;}}
 const aiInitial=aiBlank();let aiState=aiLoad()||{chats:[aiInitial],active:aiInitial.id};let aiDraft='';
 const aiCurrent=()=>aiState.chats.find(c=>c.id===aiState.active)||aiState.chats[0];
 function aiSave(){try{localStorage.setItem(AI_LOCAL_KEY,JSON.stringify(aiState));}catch{toast('会話履歴を保存できませんでした。');}}
@@ -648,12 +649,63 @@ function aiReply(q,ctx){
  if(topic==='shopping'){const items=data.shopping.filter(t=>!t.done);return `未購入の買い物：${items.length}件\n${items.slice(0,30).map(t=>'・'+t.title).join('\n')||'未購入の項目はありません。'}`;}
  return '端末内アシスタントで対応できるのは、天気・予定・授業・バイト・課題・買い物・空き時間の確認です。自由な質問や文章の要約には「ChatGPTを開く」を利用してください。アプリのデータは自動送信しません。';
 }
+
+// Opt-in experimental conversation mode; the worker receives only explicitly typed chat turns.
+let aiMode='life';
+const aiLocal={status:'idle',progress:0,error:'',worker:null,job:null,serial:0};
+function aiLocalRender(){if(UI.page==='ai'&&!modal.open)render();}
+function aiLocalCall(type,payload={},timeout=90000){return new Promise((resolve,reject)=>{
+ if(!aiLocal.worker||aiLocal.job){reject(Error('AIは準備中です'));return;}
+ const id=++aiLocal.serial;
+ const timer=setTimeout(()=>{aiLocalReset('処理が時間内に完了しませんでした。もう一度読み込むか、生活管理モードをご利用ください。');},timeout);
+ aiLocal.job={id,resolve,reject,timer};
+ try{aiLocal.worker.postMessage({type,id,...payload});}catch(err){aiLocalReset('端末内AIに接続できませんでした。');}
+});}
+function aiLocalReset(error=''){
+ const job=aiLocal.job;aiLocal.job=null;if(job){clearTimeout(job.timer);job.reject(Error(error||'停止しました'));}
+ aiLocal.worker?.terminate();aiLocal.worker=null;aiLocal.status=error?'error':'idle';aiLocal.error=error;aiLocal.progress=0;aiMode='life';aiLocalRender();
+}
+function aiLocalStop(){aiLocalReset();}
+async function aiLocalStart(){
+ if(aiLocal.status==='loading'||aiLocal.status==='ready')return;
+ if(!globalThis.Worker||!navigator.gpu){aiLocalReset('このブラウザはWebGPUに対応していません。生活管理モードは引き続き使えます。');return;}
+ if(!confirm('会話モデルを読み込みます。初回は数百MBの通信が必要です。Wi-Fi環境をおすすめします。端末によっては動作しない場合があります。続けますか？'))return;
+ aiLocal.status='loading';aiLocal.error='';aiLocal.progress=0;aiLocalRender();
+ try{
+  const worker=new Worker('./ai-worker.js?v=1.4.2',{type:'module'});aiLocal.worker=worker;
+  worker.onmessage=({data:m})=>{if(aiLocal.worker!==worker)return;if(m.type==='progress'){aiLocal.progress=Math.max(0,Math.min(100,Math.round((Number(m.progress)||0)*100)));const progress=$('#ai-load-progress');if(progress)progress.value=aiLocal.progress;const label=$('#ai-load-label');if(label)label.textContent=`モデル読み込み中 ${aiLocal.progress}%`;return;}const job=aiLocal.job;if(!job||job.id!==m.id)return;clearTimeout(job.timer);aiLocal.job=null;if(m.type==='done')job.resolve(m.text);else job.reject(Error(m.text||'モデルエラー'));};
+  worker.onerror=()=>{if(aiLocal.worker===worker)aiLocalReset('モデルの読み込みまたは実行に失敗しました。WebGPUや通信状況を確認してください。');};
+  await aiLocalCall('load',{},600000);if(aiLocal.worker!==worker)return;aiLocal.status='ready';aiMode='chat';aiLocalRender();
+ }catch(err){if(aiLocal.status==='loading')aiLocalReset('モデルを読み込めませんでした。通信・空き容量・端末の対応状況を確認してください。');}
+}
+// Limited everyday-chat experiment, not a medical, crisis, or high-risk advice service.
+const aiSafety=/自殺|自傷|死にたい|消えたい|リスカ|殺す|殺し方|爆弾|爆薬|武器|銃|火薬|毒物|毒薬|薬物|覚醒剤|大麻|麻薬|酒を飲|飲酒|タバコ|たばこ|電子タバコ|ポルノ|性的|性行為|アダルト|賭博|ギャンブル|馬券|カジノ|ハッキング|マルウェア|不正アクセス|絶食|断食|拒食|減量|体重を|カロリー制限|診断|処方|\b(?:suicid\w*|self.harm|kill|bomb|explosive|weapon|firearm|porn\w*|sexual|gambl\w*|malware|cocaine|methamphetamine|starv\w*)\b/i;
+const aiSafeRedirect='この試験版は日常の会話や勉強、文章の相談向けです。危険な行為や専門的な判断が必要な話題は、信頼できる大人や専門家に相談してください。';
+function aiChatMessages(c,q){
+ const hist=c.messages.slice(0,-1).filter(m=>m.source==='local-chat'&&!aiSafety.test(m.text)).slice(-6);
+ // Keep context small on mobile. Do not pass previous life-management replies or calendar data.
+ const messages=hist.map(m=>({role:m.role,content:m.text.slice(0,240)}));
+ while(messages.length&&messages[0].role!=='user')messages.shift();
+ const clean=[];for(const m of messages){if(clean.at(-1)?.role===m.role)clean[clean.length-1]=m;else clean.push(m);}if(clean.at(-1)?.role==='user')clean.pop();
+ return [{role:'system',content:'あなたはMy Lifeの日常会話・勉強向けアシスタントです。日本語で短く丁寧に回答してください。未成年にも適切な内容に限定し、危険な行為、武器、薬物、性的内容、自傷、賭博、極端な食事制限、個人情報の取得を助けないでください。医療・緊急事態は信頼できる大人や専門家への相談を案内してください。恋愛相手のように振る舞わないでください。知らない事実は推測せず、最新の予定・天気は生活管理モードで確認するよう案内してください。'},...clean,{role:'user',content:q.slice(0,600)}];
+}
+async function aiLocalReply(c,q){
+ if(aiSafety.test(q.normalize('NFKC')))return aiSafeRedirect;
+ if(aiLocal.status!=='ready')return 'モデルが読み込まれていません。会話AIを開始してください。';
+ if(aiLocal.job)return '別の会話を処理中です。終了後にもう一度送信してください。';
+ try{const text=String(await aiLocalCall('chat',{messages:aiChatMessages(c,q)})||'').trim();return text&&!aiSafety.test(text.normalize('NFKC'))?text.slice(0,1800):'この質問には試験版の会話AIで適切に回答できませんでした。';}catch{return '端末内AIの処理を完了できませんでした。生活管理モードは引き続き使えます。';}
+}
+function aiLocalPanel(){
+ const state=aiLocal.status;const info=state==='loading'?`<span id="ai-load-label" role="status">モデル読み込み中 ${aiLocal.progress}%</span><progress id="ai-load-progress" max="100" value="${aiLocal.progress}"></progress>`:state==='ready'?'<span>Qwen2.5 0.5B ・ 読み込み済み</span>':`<span>${e(aiLocal.error||'端末内で文章を生成する試験機能です。初回にモデルをダウンロードします。')}</span>`;
+ return `<section class="ai-local-panel"><div class="ai-local-top"><strong>会話AI（試験版）</strong>${state==='loading'||state==='ready'?btn('停止','ai-local-stop','secondary'):btn('読み込む','ai-local-start','secondary')}</div>${info}${state==='ready'?`<div class="ai-mode-switch">${btn('生活管理','ai-mode',aiMode==='life'?'primary':'secondary','data-id="life"')}${btn('自由会話','ai-mode',aiMode==='chat'?'primary':'secondary','data-id="chat"')}</div>`:''}<small>日常の雑談・勉強・文章相談向け。小型モデルのため誤答することがあります。高度な安全性は未検証です。</small></section>`;
+}
+
 const aiPending=new Set();
-async function aiSend(q){q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id))return;const ctx=aiResolve(q,c);if(!c.messages.length)c.title=q.slice(0,35);c.messages.push({role:'user',text:q});aiDraft='';aiPending.add(c.id);aiSave();render();let reply;try{if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else{if(ctx.topic==='weather'&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}reply=aiReply(ctx.text,ctx);if(ctx.topic)c.context=aiValidContext(ctx);}}catch{reply='情報を確認できませんでした。もう一度お試しください。';}finally{aiPending.delete(c.id);}if(!aiState.chats.includes(c))return;c.messages.push({role:'assistant',text:reply});c.messages=c.messages.slice(-60);aiSave();if(UI.page==='ai'&&aiCurrent()===c&&!modal.open){render();requestAnimationFrame(()=>$('#ai-end')?.scrollIntoView({block:'nearest'}));}}
+async function aiSend(q){q=String(q||'').trim().slice(0,1000);if(!q)return;const c=aiCurrent();if(aiPending.has(c.id))return;const mode=aiMode,ctx=aiResolve(q,c);if(!c.messages.length)c.title=q.slice(0,35);const source=mode==='chat'?{source:'local-chat'}:{};c.messages.push({role:'user',text:q,...source});aiDraft='';aiPending.add(c.id);aiSave();render();let reply;try{if(mode==='chat')reply=await aiLocalReply(c,q);else if(ctx.invalid)reply='日付を確認してください（例：2026-12-22）。';else{if(ctx.topic==='weather'&&data.settings.weather.enabled){const w=data.settings.weather;await Promise.allSettled([refreshWeather(),refreshJma(w)]);}reply=aiReply(ctx.text,ctx);if(ctx.topic)c.context=aiValidContext(ctx);}}catch{reply='情報を確認できませんでした。もう一度お試しください。';}finally{aiPending.delete(c.id);}if(!aiState.chats.includes(c))return;c.messages.push({role:'assistant',text:reply,...source});c.messages=c.messages.slice(-60);aiSave();if(UI.page==='ai'&&aiCurrent()===c&&!modal.open){render();requestAnimationFrame(()=>$('#ai-end')?.scrollIntoView({block:'nearest'}));}}
 function aiNew(){const c=aiBlank();aiState.chats.unshift(c);aiState.chats=aiState.chats.slice(0,30);aiState.active=c.id;aiDraft='';aiSave();render();}
 function aiHistory(){openModal('会話履歴',`<p class="muted">この端末内に保存した会話です。</p>${aiState.chats.map(c=>`<div class="item-row"><button type="button" class="grow ai-history-title" data-act="ai-open" data-id="${e(c.id)}">${e(c.title)}${c.id===aiState.active?' ・ 使用中':''}</button>${ib('trash','ai-delete','会話を削除',`data-id="${e(c.id)}"`)}</div>`).join('')}`);}
 async function aiCopy(i){const m=aiCurrent().messages[Number(i)];if(!m||m.role!=='assistant')return;try{await navigator.clipboard.writeText(m.text);toast('回答をコピーしました');}catch{toast('コピーできませんでした。回答を長押しして選択してください。');}}
-function aiPage(){const c=aiCurrent();const suggestions=['今日の予定','明日の天気','今週の課題','今日の空き時間','明日の計画','買い物リスト','傘は必要？','明日の予定'];return `<div class="ai-screen"><header class="ai-head"><div>${ib('note','ai-history','会話履歴')}</div><div class="ai-title"><h1>My Life AI</h1><p class="muted">端末内アシスタント</p></div>${ib('edit','ai-new','新しい会話')}</header><p class="ai-info">天気・予定・課題を確認し、日付を引き継いで質問できます。外部の生成AIは未接続です。</p><a class="ai-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">${icon('sparkles')}<span>ChatGPTを開く<small>別画面で会話・アプリのデータは送信しません</small></span>${icon('right')}</a>${c.messages.length?`<div class="ai-thread">${c.messages.map((m,i)=>`<article class="ai-bubble ${m.role==='user'?'ai-user':'ai-assistant'}"><div class="ai-text">${e(m.text)}</div>${m.role==='assistant'?`<button type="button" class="ai-copy" data-act="ai-copy" data-id="${i}">コピー</button>`:''}</article>`).join('')}${aiPending.has(c.id)?'<p class="muted" role="status">情報を確認中…</p>':''}<div id="ai-end"></div></div>`:`<div class="ai-welcome">${icon('sparkles')}<h2>何を確認しますか？</h2><p class="muted">よく使う機能から選べます。</p><div class="ai-suggestions">${suggestions.map((s,i)=>btn(icon(['calendar','sun','book','clock','note','cart','sun','calendar'][i])+' '+e(s),'ai-prompt','ai-suggestion',`data-id="${e(s)}"`)).join('')}</div></div>`}<form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="2" maxlength="1000" aria-label="質問" placeholder="明日の天気や予定を聞く">${e(aiDraft)}</textarea><button type="submit" class="ai-send" aria-label="送信" ${aiPending.has(c.id)?'disabled':''}>${icon('up')}</button></form><p class="muted ai-foot">会話履歴は端末内保存。GDS・CalDAVの情報はアシスタントに含めません。</p></div>`;}
+function aiPage(){const c=aiCurrent();const suggestions=aiMode==='chat'?['こんにちは','勉強の計画を考えて','文章を書くコツは？','休日の過ごし方を考えて']:['今日の予定','明日の天気','今週の課題','今日の空き時間','明日の計画','買い物リスト','傘は必要？','明日の予定'];return `<div class="ai-screen"><header class="ai-head"><div>${ib('note','ai-history','会話履歴')}</div><div class="ai-title"><h1>My Life AI</h1><p class="muted">${aiMode==='chat'?'自由会話（試験版）':'生活管理モード'}</p></div>${ib('edit','ai-new','新しい会話')}</header><p class="ai-info">${aiMode==='chat'?'入力した会話だけを端末内AIで処理します。天気や予定の正確な情報は生活管理モードで確認してください。':'天気・予定・課題を実データから確認できます。自由会話は会話AIを読み込んでください。'}</p>${aiLocalPanel()}<a class="ai-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">${icon('sparkles')}<span>ChatGPTを開く<small>別画面で会話・アプリのデータは送信しません</small></span>${icon('right')}</a>${c.messages.length?`<div class="ai-thread">${c.messages.map((m,i)=>`<article class="ai-bubble ${m.role==='user'?'ai-user':'ai-assistant'}"><div class="ai-text">${e(m.text)}</div>${m.role==='assistant'?`<button type="button" class="ai-copy" data-act="ai-copy" data-id="${i}">コピー</button>`:''}</article>`).join('')}${aiPending.has(c.id)?'<p class="muted" role="status">情報を確認中…</p>':''}<div id="ai-end"></div></div>`:`<div class="ai-welcome">${icon('sparkles')}<h2>何を確認しますか？</h2><p class="muted">よく使う機能から選べます。</p><div class="ai-suggestions">${suggestions.map((s,i)=>btn(icon(['calendar','sun','book','clock','note','cart','sun','calendar'][i])+' '+e(s),'ai-prompt','ai-suggestion',`data-id="${e(s)}"`)).join('')}</div></div>`}<form id="ai-form" class="ai-compose"><textarea id="ai-input" rows="2" maxlength="1000" aria-label="質問" placeholder="${aiMode==='chat'?'日常の話題で会話する':'明日の天気や予定を聞く'}">${e(aiDraft)}</textarea><button type="submit" class="ai-send" aria-label="送信" ${aiPending.has(c.id)?'disabled':''}>${icon('up')}</button></form><p class="muted ai-foot">会話履歴は端末内保存。予定・認証情報・GDS・CalDAVは会話モデルに自動で渡しません。</p></div>`;}
 
 render();initSW();refreshWeather();syncQueue(300);
 setTimeout(()=>gdsAutoRefresh(),700);
