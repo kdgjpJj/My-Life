@@ -65,3 +65,6 @@ body:has(.schedule-calendar){background:var(--surface)}
 .alarm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}.alarm-row{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:10px}.alarm-row:last-child{border-bottom:0}.alarm-time{font-size:36px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums}.alarm-row .wide{margin-top:2px}
 
 .alarm-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px}.alarm-switch button{min-height:44px;font-weight:650;border-radius:12px}.alarm-switch .alarm-on{background:#237b4b;color:#fff;border-color:#237b4b}.alarm-switch .alarm-off{border:1px solid var(--line)}
+
+/* Alarm callback and last-observed switch */
+.alarm-return-note{padding:10px 12px;margin:12px 0 0;border-radius:10px;background:var(--surface,rgba(127,127,127,.1));font-size:13px;overflow-wrap:anywhere}.alarm-toggle{width:52px;height:32px;padding:3px;border:0;border-radius:20px;background:#a4a9b2;display:flex;align-items:center;justify-content:flex-start;flex-shrink:0}.alarm-toggle.is-on{background:#237b4b;justify-content:flex-end}.alarm-toggle span{display:block;width:26px;height:26px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003}.alarm-row .text-btn{justify-self:end;font-size:12px}
