@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const VERSION='1.5.1', KEY='my-life:data:v1', SCHEMA=1;
+const VERSION='1.5.2', KEY='my-life:data:v1', SCHEMA=1;
 const $=s=>document.querySelector(s), app=$('#app'), nav=$('#nav'), modal=$('#modal'), form=$('#modal-form');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -144,6 +144,7 @@ $('#import-file').addEventListener('change',async ev=>{const file=ev.target.file
 function installHelp(){openModal('iPhoneへの追加方法',`<p class="preline" style="line-height:1.8">1. Safariで公開URLを開く。\n2. 共有ボタンをタップ。\n3. 「ホーム画面に追加」を選ぶ。\n4. 名前が「My Life」であることを確認して追加。\n\nホーム画面のアイコンから起動できます。最初の読み込みにはインターネット接続が必要です。</p><div class="divider"></div><p class="muted">Safariとホーム画面版では保存領域が異なる場合があります。データはホーム画面から起動したアプリで登録することをおすすめします。</p>`);}
 // Keep earlier entries when adding a new release. Newest first.
 const releaseHistory=[
+  {"version": "1.5.2", "title": "目覚まし操作の簡略化", "changes": ["目覚まし一覧のON・OFFを押すと、確認ダイアログなしでショートカットを起動", "AI経由の操作や新規登録時の確認、時計の状態が未確認である表示は維持"]},
   {"version": "1.5.1", "title": "目覚ましON・OFF連携", "changes": ["目覚ましにON・OFFの個別指示を追加。同時刻の控えは再利用し、時計側の重複防止用ショートカットを利用", "時計への操作は明示的なON・OFF指定。時計アプリの実際の状態は未同期として表示", "AIから時刻指定でON・OFFを確認して送信できるように改善"]},
   {"version": "1.5.0", "title": "目覚まし・生活管理拡張", "changes": ["買い物と欲しいものを1画面のタブに統合。既存データは別々に保持", "目覚ましの時刻・名前の下書きと、iPhoneの時計アプリへのショートカット連携を追加", "AIから目覚まし登録画面を開く機能を追加。時計側の状態は未同期として表示"]},
   {"version": "1.4.7", "title": "AI音声入力・読み上げ", "changes": ["AIチャットに日本語音声入力と途中の文字表示を追加。送信前に編集可能", "回答ごとの読み上げ・停止、自動読み上げの切替に対応", "非対応時は端末のキーボード音声入力を案内。既存の生活管理・同期を維持"]},
@@ -268,7 +269,7 @@ function clickAction(b){const {act,id,date,cal,filter,list,kind,dir}=b.dataset;i
  case 'ai-edit-confirm':aiEditAction(id,'confirm');break;case 'ai-edit-cancel':aiEditAction(id,'cancel');break;case 'ai-local-start':closeModal();aiLocalStart();break;case 'ai-local-stop':closeModal();aiLocalStop();break;case 'ai-local-settings':aiLocalSettings();break;case 'ai-prompt':aiSend(id);break;case 'ai-new':aiNew();break;case 'ai-history':aiHistory();break;case 'ai-open':if(aiState.chats.some(c=>c.id===id)){aiState.active=id;aiDraft='';aiSave();closeModal();render();}break;case 'ai-delete':if(confirm('この会話を削除しますか？')){aiEdits.delete(id);aiLastEdit.delete(id);aiState.chats=aiState.chats.filter(c=>c.id!==id);if(!aiState.chats.length)aiState.chats=[aiBlank()];if(!aiState.chats.some(c=>c.id===aiState.active))aiState.active=aiState.chats[0].id;aiSave();render();aiHistory();}break;case 'ai-copy':aiCopy(id);break;case 'ai-voice':aiVoiceToggle();break;case 'ai-speak':aiSpeakMessage(id);break;case 'ai-auto-voice':aiAutoVoiceToggle();break;
  case 'gds-auto-toggle':gdsAutoToggle();break;case 'gds-auto-now':closeModal();gdsAutoRefresh(true);break;case 'gds-auto-delete':gdsAutoDelete();break;case 'gds-manage':gdsManage();break;case 'gds-import':gdsImport();break;case 'gds-paste':gdsPaste();break;case 'gds-run':location.href='shortcuts://run-shortcut?name='+encodeURIComponent('My Life GDS同期');break;case 'gds-toggle':gdsToggle(id);break;case 'gds-clear':gdsClear();break;case 'dav-manage':davManage();break;case 'dav-add':davAdd();break;case 'dav-edit':davEdit(id);break;case 'dav-refresh':closeModal();davQueue(true);toast('外部カレンダーを更新中');break;
  case 'sync-open':syncOpen();break;case 'sync-now':closeModal();syncQueue(0);break;case 'sync-disconnect':syncDisconnect();break;
- case 'alarm-add':closeModal();alarmEditor();break;case 'alarm-edit':alarmEditor(id);break;case 'alarm-on':case 'alarm-off':{const r=data.alarms.find(x=>x.id===id);if(r)alarmLaunch(r.time,act==='alarm-on'?'on':'off');break;}case 'alarm-help':alarmHelp();break;case 'alarm-ai':{const c=aiCurrent(),a=alarmAiDrafts.get(c.id);if(a){if(a.action==='off'){if(alarmLaunch(a.time,'off'))alarmAiDrafts.delete(c.id);}else alarmEditor(null,a.time,a.date);}break;}case 'quick-lists':openModal('リストに追加',`<div class="stack">${btn('買い物に追加','quick-shopping','secondary wide')}${btn('欲しいものに追加','quick-wishes','secondary wide')}</div>`);break;case 'quick':quick();break;case 'quick-shopping':addList('shopping');break;case 'quick-wishes':addList('wishes');break;case 'quick-gym':closeModal();getCal('gym').month=month(today());getCal('gym').selected=today();go('gym');toggleGym(today());break;
+ case 'alarm-add':closeModal();alarmEditor();break;case 'alarm-edit':alarmEditor(id);break;case 'alarm-on':case 'alarm-off':{const r=data.alarms.find(x=>x.id===id);if(r)alarmLaunch(r.time,act==='alarm-on'?'on':'off','',false);break;}case 'alarm-help':alarmHelp();break;case 'alarm-ai':{const c=aiCurrent(),a=alarmAiDrafts.get(c.id);if(a){if(a.action==='off'){if(alarmLaunch(a.time,'off'))alarmAiDrafts.delete(c.id);}else alarmEditor(null,a.time,a.date);}break;}case 'quick-lists':openModal('リストに追加',`<div class="stack">${btn('買い物に追加','quick-shopping','secondary wide')}${btn('欲しいものに追加','quick-wishes','secondary wide')}</div>`);break;case 'quick':quick();break;case 'quick-shopping':addList('shopping');break;case 'quick-wishes':addList('wishes');break;case 'quick-gym':closeModal();getCal('gym').month=month(today());getCal('gym').selected=today();go('gym');toggleGym(today());break;
  case 'cal-prev':changeMonth(cal,-1);break;case 'cal-next':changeMonth(cal,1);break;case 'cal-today':getCal(cal).month=month(today());getCal(cal).selected=today();if(cal==='tasks')UI.taskFilter='day';render();break;case 'cal-day':getCal(cal).selected=date;if(cal==='schedule')getCal(cal).month=month(date);if(cal==='gym')toggleGym(date);else{if(cal==='tasks')UI.taskFilter='day';render();}break;
  case 'task-filter':UI.taskFilter=filter;render();break;case 'add-task':editTask();break;case 'edit-task':editTask(id);break;case 'gym-today':getCal('gym').month=month(today());getCal('gym').selected=today();toggleGym(today());break;
  case 'class-cell':editClass(id,Number(b.dataset.day),Number(b.dataset.period));break;case 'edit-class':editClass(id);break;case 'add-term':editTerm();break;case 'edit-term':editTerm(id);break;case 'tt-settings':ttSettings();break;case 'skip-class':if(confirm('この日だけ休講にしますか？'))if(commit(d=>{const c=d.classes.find(x=>x.id===id);if(!c.skip.includes(date))c.skip.push(date);}))closeModal();break;case 'restore-class':if(commit(d=>{const c=d.classes.find(x=>x.id===id);c.skip=c.skip.filter(s=>s!==date);}))editClass(id);break;
@@ -988,7 +989,7 @@ async function aiLocalStart(){
  if(!confirm('会話モデルを読み込みます。初回は数百MBの通信が必要です。Wi-Fi環境をおすすめします。端末によっては動作しない場合があります。続けますか？'))return;
  aiLocal.status='loading';aiLocal.error='';aiLocal.progress=0;aiLocalRender();
  try{
-  const worker=new Worker('./ai-worker.js?v=1.5.1',{type:'module'});aiLocal.worker=worker;
+  const worker=new Worker('./ai-worker.js?v=1.5.2',{type:'module'});aiLocal.worker=worker;
   worker.onmessage=({data:m})=>{if(aiLocal.worker!==worker)return;if(m.type==='progress'){aiLocal.progress=Math.max(0,Math.min(100,Math.round((Number(m.progress)||0)*100)));const progress=$('#ai-load-progress');if(progress)progress.value=aiLocal.progress;const label=$('#ai-load-label');if(label)label.textContent=`モデル読み込み中 ${aiLocal.progress}%`;return;}const job=aiLocal.job;if(!job||job.id!==m.id)return;clearTimeout(job.timer);aiLocal.job=null;if(m.type==='done')job.resolve(m.text);else job.reject(Error(m.text||'モデルエラー'));};
   worker.onerror=()=>{if(aiLocal.worker===worker)aiLocalReset('モデルの読み込みまたは実行に失敗しました。WebGPUや通信状況を確認してください。');};
   await aiLocalCall('load',{},600000);if(aiLocal.worker!==worker)return;aiLocal.status='ready';aiLocalRender();
@@ -1107,11 +1108,11 @@ function alarmNext(time,now=new Date()){
  if(!timeOK(time))return '';const [h,m]=time.split(':').map(Number),d=new Date(now);d.setHours(h,m,0,0);if(d<=now)d.setDate(d.getDate()+1);return ds(d);
 }
 function alarmURL(time,action='on'){return timeOK(time)&&Object.hasOwn(ALARM_SHORTCUTS,action)?'shortcuts://run-shortcut?name='+encodeURIComponent(ALARM_SHORTCUTS[action])+'&input=text&text='+encodeURIComponent(time):'';}
-function alarmLaunch(time,action='on',expectedDate=''){
+function alarmLaunch(time,action='on',expectedDate='',ask=true){
  const url=alarmURL(time,action);if(!url){toast('時刻・操作を確認してください。');return false;}const date=alarmNext(time);
  if(action==='on'&&expectedDate&&expectedDate!==date){toast('次に鳴る日が指定日と違います。時計アプリで確認してください。');return false;}
  const label=action==='on'?'ON':'OFF',detail=action==='on'?`${shortDate(date)} ${time}（次の1回）の目覚ましをONにする指示です。対象が存在しないときだけ作成します。`:`${time} の My Life 専用アラームを今OFFにする指示です。新規作成はしません。`;
- if(!confirm(`${detail}\n新しい連携用ショートカットを設定済みですか？ 実行後は必ず時計アプリで状態を確認してください。`))return false;
+ if(ask&&!confirm(`${detail}\n新しい連携用ショートカットを設定済みですか？ 実行後は必ず時計アプリで状態を確認してください。`))return false;
  closeModal();alarmRequests.set(time,label);render();location.href=url;return true;
 }
 function alarmHelp(){openModal('iPhoneとの連携設定',`<p class="preline">旧「My Life 目覚まし」は使用しません。新しいショートカットを2つ作成してください。\n\n共通：受け取る時刻（HH:mm）を「ショートカットの入力」から取得。テキストで「My Life [ショートカットの入力]」という名称を作り、アラームを検索で名称が完全一致するものだけを検索。\n\nON：名前「My Life アラームON」。検索結果が0件なら時刻＝ショートカットの入力・名称＝作ったテキスト・繰り返しなしで新規作成。1件ならそのアラームを明示的にON。2件以上なら警告して停止。\n\nOFF：名前「My Life アラームOFF」。検索結果の各項目を繰り返し、対象アラームを明示的にOFF。0件なら何もしない。\n\n旧名称「My Life」の時計アラームは自動移行しません。時計で同時刻の1件だけを「My Life 07:00」のように変更し、不要な重複は手動で整理してください。</p><p class="muted">状態は未同期です。時計で時刻・ON/OFF・サウンドを確認してください。新しい名前の2つのショートカットを作るまでは操作できません。</p><a href="https://support.apple.com/ja-jp/guide/shortcuts/apd624386f42/ios" target="_blank" rel="noopener noreferrer">Apple公式：ショートカットの呼び出し</a>`);}
